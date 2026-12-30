@@ -1,0 +1,21 @@
+.venv/
+node_modules/
+.idea/
+.claude/
+.githooks/
+.import_linter_cache/
+dist/
+__pycache__/
+.coverage
+.env*
+*.db
+*.sqlite*
+CLAUDE.local.md
+CLAUDE.md
+# Les documents, les specs et les maquettes restent hors de ce dépôt public.
+/docs/
+/specs/
+/maquettes/
+/relectures/
+/prive/
+*.dc.html

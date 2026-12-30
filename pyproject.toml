@@ -1,0 +1,107 @@
+[project]
+name = "sillage"
+version = "0.0.0"
+description = "Suivre et améliorer ses candidatures, sur son PC"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[dependency-groups]
+dev = ["ruff", "mypy", "import-linter", "pytest", "pytest-cov", "pytest-socket", "pip-audit"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sillage"]
+
+[tool.uv]
+exclude-newer = "7 days"          # une version trop récente peut être piégée
+
+# ---------- Style et erreurs courantes ----------
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "outils"]
+extend-exclude = ["outils/banc/projet"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "S", "BLE", "DTZ", "T20", "TID", "C90", "ANN", "PGH", "RUF", "SIM", "ARG", "PT", "RET", "ERA"]
+ignore = ["RUF001", "RUF002", "RUF003"]   # apostrophes et guillemets français
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.date.today".msg = "La date est fournie par l'horloge du socle."
+"datetime.datetime.now".msg = "L'heure est fournie par l'horloge du socle."
+"datetime.datetime.utcnow".msg = "L'heure est fournie par l'horloge du socle."
+"time.time".msg = "L'heure est fournie par l'horloge du socle."
+"logging".msg = "Passer par le journal du socle, qui n'écrit jamais de contenu."
+"requests".msg = "Seule la passerelle IA ouvre une connexion."
+"httpx".msg = "Seule la passerelle IA ouvre une connexion."
+"urllib.request".msg = "Seule la passerelle IA ouvre une connexion."
+"http.client".msg = "Seule la passerelle IA ouvre une connexion."
+"socket".msg = "Seule la passerelle IA ouvre une connexion."
+"anthropic".msg = "Seule la passerelle IA ouvre une connexion."
+"unittest.mock.patch".msg = "Fournir un faux adaptateur plutôt que remplacer du code en cachette."
+"pytest.mark.skip".msg = "Un test ne se met pas de côté."
+"pytest.mark.skipif".msg = "Un test ne se met pas de côté."
+"pytest.mark.xfail".msg = "Un test ne se met pas de côté."
+"pytest.skip".msg = "Un test ne se met pas de côté."
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+"outils/**" = ["T201", "S603", "S607"]
+"src/sillage/socle/horloge.py" = ["TID251"]
+"src/sillage/socle/journal.py" = ["TID251"]
+"src/sillage/socle/passerelle_ia.py" = ["TID251"]
+
+# ---------- Types ----------
+[tool.mypy]
+strict = true
+files = ["src", "tests", "outils"]
+mypy_path = ["outils", "outils/banc"]
+exclude = ["outils/banc/projet"]
+
+# ---------- Couches ----------
+[tool.importlinter]
+root_package = "sillage"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Dans un module : interface et adaptateurs, puis cas d'usage, puis règles"
+type = "layers"
+layers = ["(interface) | (adaptateurs)", "(cas_usage)", "(regles)"]
+containers = []   # chaque module s'ajoute ici
+
+[[tool.importlinter.contracts]]
+name = "Les règles métier ne connaissent ni la base, ni les fichiers, ni l'IA, ni l'écran"
+type = "forbidden"
+source_modules = ["sillage.*.regles", "sillage.commun"]
+forbidden_modules = ["sillage.socle", "sqlite3", "os", "pathlib", "io", "shutil", "subprocess", "random"]
+
+[[tool.importlinter.contracts]]
+name = "Les cas d'usage ne touchent pas à la technique"
+type = "forbidden"
+source_modules = ["sillage.*.cas_usage"]
+forbidden_modules = ["sillage.socle", "sqlite3"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Aucune boucle entre deux modules"
+type = "acyclic_siblings"
+ancestors = ["sillage"]
+
+# ---------- Tests ----------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["outils"]
+addopts = "--strict-markers --strict-config --disable-socket -q"
+filterwarnings = ["error"]
+markers = [
+    "exigence(numero): exigence du cahier d'analyse que ce test prouve",
+    "exemple(numero): exemple de la spec que ce test reprend, par exemple socle-03 ou socle-I2",
+]
+
+[tool.coverage.run]
+branch = true

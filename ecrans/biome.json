@@ -1,0 +1,60 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": {
+    "includes": ["src/**"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noConsole": "error"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "error",
+        "noGlobalEval": "error"
+      },
+      "correctness": {
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error"
+      },
+      "style": {
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "fetch": "Un écran n'ouvre jamais de connexion : passer par le pont.",
+              "XMLHttpRequest": "Un écran n'ouvre jamais de connexion : passer par le pont.",
+              "WebSocket": "Un écran n'ouvre jamais de connexion : passer par le pont.",
+              "localStorage": "Un écran ne garde rien : passer par le pont.",
+              "sessionStorage": "Un écran ne garde rien : passer par le pont.",
+              "Date": "Une date est calculée et mise en forme par Python.",
+              "Math": "Un calcul se fait en Python, sauf dans composants/graphiques."
+            }
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**", "!src/composants/graphiques/**", "!src/**/*.test.*"],
+      "plugins": ["./regles/aucun-calcul.grit"]
+    },
+    {
+      "includes": ["src/composants/graphiques/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": "off"
+          }
+        }
+      }
+    }
+  ]
+}

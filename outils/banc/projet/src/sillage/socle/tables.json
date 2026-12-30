@@ -1,0 +1,10 @@
+{
+  "entreprises": ["entreprise", "domaine", "entreprise_domaine", "contact"],
+  "candidatures": ["campagne", "candidature", "evenement", "document", "temps", "etape_actuelle"],
+  "offres": ["offre", "competence_demandee", "critere_bloquant"],
+  "suivi": ["relance"],
+  "entretiens": ["rendez_vous", "fiche"],
+  "profil": ["identite", "rubrique", "element_profil", "cv_base"],
+  "budget_ia": ["appel_ia"],
+  "socle": ["reglage"]
+}

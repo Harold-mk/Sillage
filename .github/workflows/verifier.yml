@@ -1,0 +1,46 @@
+name: Vérifier
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1"              # chaque lundi : une faille peut paraître sans nouveau code
+permissions:
+  contents: read
+concurrency:
+  group: verifier-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verifier:
+    name: Contrôles sous Windows
+    runs-on: windows-latest          # Sillage tourne sous Windows
+    timeout-minutes: 20
+    steps:
+      # Chaque action est figée sur l'empreinte exacte de sa version.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1        # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951      # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce      # v7.2.0
+        with:
+          node-version: 24
+      - run: uv sync --locked
+      - run: npm ci
+        working-directory: ecrans
+      - run: uv run python outils/verifier.py
+      - name: Rien de privé dans les commits de cette branche
+        run: uv run python outils/avant_envoi.py --branche
+
+  cles:
+    name: Aucune clé, même dans l'historique
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1        # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"

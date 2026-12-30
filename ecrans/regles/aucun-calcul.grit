@@ -1,0 +1,14 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+  `$a / $b`,
+  `$a * $b`,
+  `$a % $b`
+} as $calcul where {
+  register_diagnostic(
+    span = $calcul,
+    message = "Un calcul se fait en Python, sauf dans composants/graphiques.",
+    severity = "error"
+  )
+}

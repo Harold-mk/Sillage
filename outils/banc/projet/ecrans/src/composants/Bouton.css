@@ -1,0 +1,7 @@
+.bouton {
+  background: var(--accent);
+  color: var(--dessus);
+  font-size: var(--texte-note);
+  border-radius: var(--arrondi-rond);
+  padding: var(--espace-2);
+}
