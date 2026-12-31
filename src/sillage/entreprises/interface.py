@@ -3,7 +3,7 @@
 from typing import Any
 
 from sillage.entreprises import cas_usage
-from sillage.entreprises.cas_usage import Connue, Enregistree, Entreprises, Refusee
+from sillage.entreprises.cas_usage import Connue, Enregistree, Entreprise, Entreprises, Refusee
 from sillage.socle.pont import Action
 
 
@@ -31,11 +31,18 @@ def page(entreprises: Entreprises) -> dict[str, Any]:
     return page_liste(cas_usage.lister(entreprises))
 
 
-def page_liste(noms: list[str]) -> dict[str, Any]:
-    if not noms:
+def page_liste(liste: list[Entreprise]) -> dict[str, Any]:
+    if not liste:
         titre, suite = "Entreprises.", "Ta liste est vide."
         sous = "C’est ici que tu ranges celles qui t’intéressent, avant même de candidater."
     else:
-        titre, suite = f"{len(noms)} entreprise{'s' if len(noms) > 1 else ''}.", ""
+        titre, suite = f"{len(liste)} entreprise{'s' if len(liste) > 1 else ''}.", ""
         sous = "Par ordre alphabétique"
-    return {"genre": "liste", "titre": titre, "suite": suite, "sous": sous, "noms": noms}
+    return {
+        "genre": "liste",
+        "titre": titre,
+        "suite": suite,
+        "sous": sous,
+        "noms": [entreprise.nom for entreprise in liste],
+        "numeros": [entreprise.numero for entreprise in liste],
+    }

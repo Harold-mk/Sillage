@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from sillage.entreprises.cas_usage import EcritureRefuseeError
+from sillage.entreprises.cas_usage import EcritureRefuseeError, Entreprise
 from sillage.socle.base import ecriture_refusee
 from sillage.socle.journal import Fait, Journal
 
@@ -12,8 +12,10 @@ class EntreprisesSqlite:
         self._base = base
         self._journal = journal
 
-    def noms(self) -> list[str]:
-        return [nom for (nom,) in self._base.execute("SELECT nom FROM entreprise")]
+    def toutes(self) -> list[Entreprise]:
+        return [
+            Entreprise(*ligne) for ligne in self._base.execute("SELECT id, nom FROM entreprise")
+        ]
 
     def nom_connu(self, recherche: str) -> str | None:
         ligne = self._base.execute(

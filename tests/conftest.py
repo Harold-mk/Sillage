@@ -120,6 +120,8 @@ class Fenetre:
         self._garde = threading.Timer(120, self._processus.kill)  # jamais de test sans fin
         self._garde.start()
         assert self._recevoir() == "prête"
+        # Le test ne dépend pas de la fenêtre que l'utilisateur regarde pendant ce temps.
+        self.outil("Emulation.setFocusEmulationEnabled", enabled=True)
 
     def _recevoir(self) -> object:
         assert self._processus.stdout is not None
@@ -216,10 +218,14 @@ def place(nom: str) -> str:
 @pytest.fixture(scope="session")
 def ecran_fabrique() -> Path:
     """L'écran affiché est toujours celui du code présent, jamais une ancienne fabrication."""
-    npm = "npm.cmd" if sys.platform == "win32" else "npm"
     ecrans = RACINE / "ecrans"
-    subprocess.run([npm, "run", "build"], cwd=ecrans, check=True, capture_output=True)  # noqa: S603
-    return ecrans / "dist" / "index.html"
+    page = ecrans / "dist" / "index.html"
+    sources = [*ecrans.glob("*.*"), *(ecrans / "src").rglob("*.*")]
+    dernier = max(source.stat().st_mtime for source in sources)
+    if not page.exists() or page.stat().st_mtime <= dernier:
+        npm = "npm.cmd" if sys.platform == "win32" else "npm"
+        subprocess.run([npm, "run", "build"], cwd=ecrans, check=True, capture_output=True)  # noqa: S603
+    return page
 
 
 @pytest.fixture

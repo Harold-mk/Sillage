@@ -42,7 +42,7 @@ def test_une_saisie_vide_ne_ressemble_a_rien(liste: EntreprisesSqlite) -> None:
 def test_un_nom_piege_reste_du_texte(liste: EntreprisesSqlite) -> None:
     nom = "Exemple'); DROP TABLE entreprise; --"
     cas_usage.enregistrer(liste, nom, autre=False)
-    assert cas_usage.lister(liste) == [nom]
+    assert cas_usage.lister(liste) == [cas_usage.Entreprise(1, nom)]
 
 
 def test_un_defaut_de_sillage_n_est_pas_un_refus_du_pc(

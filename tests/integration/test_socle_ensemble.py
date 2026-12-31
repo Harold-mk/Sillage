@@ -104,7 +104,8 @@ def test_le_journal_ne_contient_aucun_nom(essai: Essai) -> None:
 @pytest.mark.exigence("QUA-01")
 @pytest.mark.exemple("socle-I5")
 def test_tout_au_clavier(ouvrir: Ouvrir) -> None:
-    fenetre = ouvrir()
+    # À 125 %, Windows arrondit un trait de 2 px à 1,6 : la mesure se fait toujours à 100 %.
+    fenetre = ouvrir(WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--force-device-scale-factor=1")
     fenetre.voir("Ta liste est vide.")
     for nom in ("Passer en sombre", "Ajouter une entreprise"):
         fenetre.aller_a(nom)

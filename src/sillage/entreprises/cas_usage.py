@@ -12,10 +12,16 @@ class EcritureRefuseeError(Exception):
     """Le PC a refusé d'écrire : rien n'est enregistré."""
 
 
+@dataclass(frozen=True)
+class Entreprise:
+    numero: int
+    nom: str
+
+
 class Entreprises(Protocol):
     """Là où la liste est rangée."""
 
-    def noms(self) -> list[str]: ...
+    def toutes(self) -> list[Entreprise]: ...
 
     def nom_connu(self, recherche: str) -> str | None: ...
 
@@ -37,8 +43,8 @@ class Refusee:
     message: str
 
 
-def lister(entreprises: Entreprises) -> list[str]:
-    return sorted(entreprises.noms(), key=regles.ordre_alphabetique)
+def lister(entreprises: Entreprises) -> list[Entreprise]:
+    return sorted(entreprises.toutes(), key=lambda e: regles.ordre_alphabetique(e.nom))
 
 
 def deja_connue(entreprises: Entreprises, saisie: str) -> str | None:
