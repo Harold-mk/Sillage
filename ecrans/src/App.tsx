@@ -11,11 +11,11 @@ import { demander, type PageErreur, type PageListe, type Theme } from "./pont";
 export function App() {
   const [theme, setTheme] = useState<Theme>();
   const [page, setPage] = useState<PageListe | PageErreur>();
-  const [saisie, setSaisie] = useState(false);
+  const [saisie, setSaisie] = useState<boolean | null>(null); // null : jamais ouverte
   const [message, setMessage] = useState<Message>();
   const dort = useSommeil();
   // Toujours la même fonction : sinon, l'écoute d'Échap serait remplacée pendant la touche.
-  const revenir = useCallback(() => setSaisie(false), []);
+  const revenir = useCallback(() => setSaisie((avant) => avant && false), []);
   /** Un clic qui échoue se dit toujours, et l'écran reste comme il était. */
   const essayer = async (geste: () => Promise<void>) => {
     setMessage((avant) => (avant === IMPREVU ? undefined : avant));
@@ -65,7 +65,7 @@ export function App() {
       {saisie ? (
         <Nouvelle revenir={revenir} terminer={terminer} essayer={essayer} avis={avis} />
       ) : (
-        <Liste page={page} ajouter={ajouter} avis={avis} />
+        <Liste page={page} ajouter={ajouter} deRetour={saisie === false} avis={avis} />
       )}
     </div>
   );

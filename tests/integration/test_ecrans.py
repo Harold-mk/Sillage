@@ -45,3 +45,25 @@ def test_une_recherche_qui_echoue_ne_laisse_pas_l_alerte_d_avant(
     fenetre.taper(" Bis")
     fenetre.voir("Le nom suffit")
     assert "problème imprévu" not in fenetre.texte()
+
+
+@pytest.mark.exigence("QUA-01")
+@pytest.mark.exemple("socle-10")
+@pytest.mark.parametrize("sortie", ["Échap", "Entrée"])
+def test_de_retour_a_la_liste_le_clavier_reprend_ou_il_etait(ouvrir: Ouvrir, sortie: str) -> None:
+    """Le design system : Échap rend l'élément actif à celui de départ."""
+    actif = "document.activeElement.innerText || ''"
+    fenetre = ouvrir()
+    fenetre.voir("Ta liste est vide.")
+    assert fenetre.lire(actif, str) != "Ajouter une entreprise", "rien n'est choisi au départ"
+    fenetre.aller_a("Ajouter une entreprise")
+    fenetre.touche("Enter")
+    fenetre.voir("Qui est-ce ?")
+    if sortie == "Échap":
+        fenetre.touche("Escape")
+        fenetre.voir("Ta liste est vide.")
+    else:
+        fenetre.taper("Société Exemple")
+        fenetre.touche("Enter")
+        fenetre.voir("1 entreprise.")
+    assert fenetre.lire(actif, str) == "Ajouter une entreprise"
