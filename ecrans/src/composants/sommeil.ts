@@ -13,7 +13,9 @@ export function useSommeil(): "" | undefined {
       repos = window.setTimeout(() => setDort(true), REPOS);
     };
     const ecrire = (touche: KeyboardEvent) =>
-      touche.target instanceof HTMLInputElement ? setDort(true) : eveiller();
+      touche.target instanceof HTMLInputElement || touche.target instanceof HTMLTextAreaElement
+        ? setDort(true)
+        : eveiller();
     eveiller();
     window.addEventListener("pointermove", eveiller);
     window.addEventListener("keydown", ecrire);

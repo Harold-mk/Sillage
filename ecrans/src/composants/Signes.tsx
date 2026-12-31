@@ -1,0 +1,28 @@
+/** Les petits signes posés dans un bouton. Le mot à côté dit toujours la même chose. */
+const TRACES = {
+  retour: { large: 14, haut: 12, trait: "M13 6H1.5M6 1.5 1.5 6 6 10.5" },
+  bas: { large: 12, haut: 8, trait: "m1.5 1.5 4.5 4.5 4.5-4.5" },
+  haut: { large: 12, haut: 8, trait: "M1.5 6 6 1.5 10.5 6" },
+  coche: { large: 12, haut: 10, trait: "m1.5 5.3 3 3 6-6.8" },
+  croix: { large: 12, haut: 12, trait: "m2.5 2.5 7 7M9.5 2.5l-7 7" },
+};
+
+export function Signe({ nom }: { nom: keyof typeof TRACES }) {
+  const { large, haut, trait } = TRACES[nom];
+  return (
+    <svg
+      aria-hidden="true"
+      className="signe"
+      width={large}
+      height={haut}
+      viewBox={`0 0 ${large} ${haut}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={trait} />
+    </svg>
+  );
+}
