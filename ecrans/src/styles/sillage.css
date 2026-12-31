@@ -63,7 +63,7 @@ body {
   outline-color: var(--sur-bloc);
 }
 .page .deroulant :is(button, input):focus-visible {
-  outline-offset: -3px;
+  outline-offset: var(--contour-dedans);
 }
 .page ::placeholder {
   color: var(--gris);
@@ -287,7 +287,7 @@ main {
   background: none;
   text-align: left;
   text-decoration: underline;
-  text-underline-offset: 6px;
+  text-underline-offset: var(--sous-ligne);
   overflow-wrap: anywhere;
 }
 .bloc .souligne:hover {
@@ -1062,7 +1062,7 @@ label.champ:focus-within {
 .nom.ecartee::before {
   content: "";
   flex: none;
-  width: 3px;
+  width: var(--largeur-barre);
   height: var(--hauteur-barre);
   border-radius: 2px;
   background: var(--accent);
