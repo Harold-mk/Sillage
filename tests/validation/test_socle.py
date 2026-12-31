@@ -1,4 +1,4 @@
-"""Les 18 exemples de la spec du Socle, dans le même ordre."""
+"""Les 21 exemples de la spec du Socle, dans le même ordre."""
 
 import sqlite3
 import subprocess
@@ -8,9 +8,11 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+import webview
 
 from conftest import Essai, FauxWindows, Fenetre, confirmees, en_boucle
 from sillage import demarrage
+from sillage.socle import base as socle_base
 
 Ouvrir = Callable[..., Fenetre]
 MORVANE, LAUREANE, EXEMPLE = "Ateliers Morvane", "Énergies Lauréane", "Société Exemple"
@@ -240,3 +242,108 @@ def test_webview2_absent(tmp_path: Path) -> None:
     assert demarrage.principal([str(tmp_path / "essai")], windows) == 1
     assert "WebView2" in windows.messages[0]
     assert "https://go.microsoft.com/fwlink/p/?LinkId=2124703" in windows.messages[0]
+
+
+# ---------- Les erreurs imprévues ----------
+IMPREVU = "Ça n’a pas marché : problème imprévu. Réessaie. Si cela recommence, rouvre Sillage."
+CREATION_REFUSEE = (
+    "Sillage n’a pas pu créer ton fichier de données : ton PC refuse l’écriture. "
+    "Vérifie l’espace libre, puis rouvre Sillage."
+)
+PAS_OUVERT = (
+    "Sillage n’a pas pu s’ouvrir : problème imprévu. Tes données n’ont pas été modifiées. "
+    "Rouvre-le. Si cela recommence, ne supprime rien dans son dossier."
+)
+
+
+def renommer(fichier: Path, table: str, nouveau: str) -> None:
+    """Une panne que Sillage ne prévoit pas : une table change de nom sous ses pieds."""
+    with closing(sqlite3.connect(fichier, autocommit=True)) as base:
+        base.execute(f"ALTER TABLE {table} RENAME TO {nouveau}")
+
+
+def lancer(dossier: Path) -> tuple[int, list[str]]:
+    """Le code de fin et les messages de Windows. Une fenêtre ouverte à tort se referme."""
+
+    def refermer(fenetre: webview.Window) -> None:
+        fenetre.events.loaded.wait(15)
+        fenetre.destroy()
+
+    windows = FauxWindows()
+    code = demarrage.principal([str(dossier)], windows, quand_ouverte=refermer)
+    return code, [" ".join(message.split()) for message in windows.messages]
+
+
+@pytest.mark.exemple("socle-19")
+def test_un_enregistrement_echoue_sans_raison_prevue(ouvrir: Ouvrir, essai: Essai) -> None:
+    fenetre = ouvrir()
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.taper(MORVANE)
+    renommer(essai.fichier, "entreprise", "ailleurs")
+    fenetre.touche("Enter")
+    fenetre.voir(IMPREVU)
+    assert fenetre.lire("document.querySelector('input').value", str) == MORVANE
+    renommer(essai.fichier, "ailleurs", "entreprise")
+    fenetre.touche("Enter")
+    fenetre.voir("Ateliers Morvane rejoint ta liste.")
+    assert IMPREVU not in fenetre.texte()
+
+
+@pytest.mark.exemple("socle-19")
+def test_le_theme_ne_change_pas_sans_raison_prevue(ouvrir: Ouvrir, essai: Essai) -> None:
+    fenetre = ouvrir()
+    fenetre.voir("Ta liste est vide.")
+    renommer(essai.fichier, "reglage", "ailleurs")
+    fenetre.cliquer("Passer en sombre")
+    fenetre.voir(IMPREVU)
+    assert fenetre.theme() == "clair"
+    fenetre.cliquer("Fermer")
+    fenetre.attendre(lambda: IMPREVU not in fenetre.texte(), "la note fermée")
+
+
+@pytest.mark.exemple("socle-19")
+def test_le_dossier_ne_s_ouvre_pas(ouvrir: Ouvrir, essai: Essai) -> None:
+    essai.dossier.mkdir()
+    essai.fichier.write_bytes(b"abime " * 1000)
+    fenetre = ouvrir("--sans-explorateur")
+    fenetre.voir("Sillage ne peut pas lire tes données.")
+    fenetre.cliquer("Ouvrir le dossier")
+    fenetre.voir(IMPREVU)
+
+
+@pytest.mark.exemple("socle-20")
+@pytest.mark.parametrize("cause", ["disque plein", "dossier protégé"])
+def test_le_pc_refuse_de_creer_les_donnees(
+    essai: Essai, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, cause: str
+) -> None:
+    obstacle = essai.dossier / "sillage.db.nouveau"
+    if cause == "disque plein":
+        depart = socle_base.MIGRATIONS[0].read_text(encoding="utf-8")
+        trop_petite = tmp_path / "001.sql"
+        trop_petite.write_text(f"PRAGMA max_page_count = 1;\n{depart}", encoding="utf-8")
+        monkeypatch.setattr(socle_base, "MIGRATIONS", [trop_petite])
+    else:
+        obstacle.mkdir(parents=True)
+
+    assert lancer(essai.dossier) == (1, [f"Sillage {CREATION_REFUSEE}"])
+    assert not essai.fichier.exists()
+
+    monkeypatch.undo()
+    if cause == "dossier protégé":
+        obstacle.rmdir()
+    assert essai.noms() == []
+
+
+@pytest.mark.exemple("socle-21")
+@pytest.mark.parametrize("table", ["reglage", "entreprise"])
+def test_sillage_ne_peut_pas_s_ouvrir(essai: Essai, table: str) -> None:
+    essai.enregistrer(EXEMPLE)
+    essai.fermer()
+    renommer(essai.fichier, table, "ailleurs")
+    avant = essai.fichier.read_bytes()
+
+    assert lancer(essai.dossier) == (1, [f"Sillage {PAS_OUVERT}"])
+    assert essai.fichier.read_bytes() == avant
+    journal = (essai.dossier / "journal.txt").read_text(encoding="utf-8")
+    assert journal.splitlines()[-1].endswith("erreur imprévue, OperationalError")

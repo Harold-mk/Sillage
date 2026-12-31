@@ -1,6 +1,7 @@
 """Lance Sillage pour un test, et lui transmet les ordres reçus ligne par ligne.
 
 python tests/hote.py <dossier> [--sombre]     la vraie fenêtre, pilotée par le test
+                                 [--sans-explorateur]  aucun dossier ne s'ouvre
 python tests/hote.py <dossier> --en-boucle    sans fenêtre : enregistre jusqu'à être tué
 """
 
@@ -22,10 +23,15 @@ CONNEXIONS: list[str] = []
 
 
 class WindowsDuTest(Windows):
-    """Le vrai Windows, sauf son thème, choisi par le test."""
+    """Le vrai Windows, sauf ce que le test choisit : le thème, et un explorateur en panne."""
 
     def en_sombre(self) -> bool:
         return "--sombre" in sys.argv
+
+    def ouvrir_dossier(self, dossier: Path) -> None:
+        if "--sans-explorateur" in sys.argv:
+            raise OSError
+        super().ouvrir_dossier(dossier)
 
 
 class Tache(Protocol):
