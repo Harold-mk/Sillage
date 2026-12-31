@@ -107,3 +107,4 @@ markers = [
 
 [tool.coverage.run]
 branch = true
+relative_files = true   # sinon .coverage garde le chemin complet, donc le nom de la session
