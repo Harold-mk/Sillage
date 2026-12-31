@@ -45,8 +45,3 @@ def test_une_recherche_qui_echoue_ne_laisse_pas_l_alerte_d_avant(
     fenetre.taper(" Bis")
     fenetre.voir("Le nom suffit")
     assert "problème imprévu" not in fenetre.texte()
-
-
-@pytest.mark.exemple("socle-21")
-def test_la_fenetre_ne_reste_jamais_vide(ouvrir: Ouvrir) -> None:
-    ouvrir("--panne-au-depart").voir("problème imprévu")

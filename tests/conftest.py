@@ -205,6 +205,21 @@ class Fenetre:
         self._processus.communicate()
 
 
+def lancer_seul(dossier: Path, *options: str, **variables: str) -> tuple[int, list[str]]:
+    """Lance Sillage sans rien lui demander : son code de fin, et les messages de Windows."""
+    fini = subprocess.run(  # noqa: S603
+        [sys.executable, str(HOTE), str(dossier), *options],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONUTF8": "1", **variables},
+        timeout=40,
+        check=False,
+    )
+    lignes = [str(json.loads(ligne)) for ligne in fini.stdout.splitlines()]
+    return fini.returncode, [" ".join(ligne.split()) for ligne in lignes if ligne != "prête"]
+
+
 def place(nom: str) -> str:
     """Le code qui donne le milieu d'un bouton ou d'un lien, ou rien s'il n'est pas à l'écran."""
     return (

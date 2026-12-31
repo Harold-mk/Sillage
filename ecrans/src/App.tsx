@@ -23,23 +23,14 @@ export function App() {
   };
 
   useEffect(() => {
-    demander("ouvrir", {})
-      .then((depart) => {
-        setTheme(depart.theme);
-        setPage(depart.page);
-      })
-      .catch(() => setMessage(IMPREVU));
+    // Sans réponse, il n'y a pas de page : Python ferme la fenêtre, et Windows le dit.
+    demander("ouvrir", {}).then((depart) => {
+      setTheme(depart.theme);
+      setPage(depart.page);
+    });
   }, []);
 
-  // La fenêtre a déjà la couleur du thème. Sans premier écran, elle le dit au lieu de rester vide.
-  if (!theme || !page)
-    return message ? (
-      <div className="page" data-theme="clair">
-        <main>
-          <Avis avis={message} />
-        </main>
-      </div>
-    ) : null;
+  if (!theme || !page) return null; // la fenêtre a déjà la couleur du thème
 
   const changerTheme = () =>
     essayer(async () => {

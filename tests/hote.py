@@ -30,6 +30,9 @@ CONNEXIONS: list[str] = []
 class WindowsDuTest(Windows):
     """Le vrai Windows, sauf ce que le test choisit : le thème, et un explorateur en panne."""
 
+    def dire(self, titre: str, texte: str) -> None:
+        repondre(f"{titre}\n{texte}")
+
     def en_sombre(self) -> bool:
         return "--sombre" in sys.argv
 
@@ -95,27 +98,61 @@ def outil(fenetre: webview.Window, methode: str, reglages: dict[str, object]) ->
     return recu[0] if recu else "sans réponse"
 
 
+def reglages(fenetre: webview.Window) -> object:
+    """Ce que la fenêtre ouverte laisse vraiment faire à sa page."""
+    systeme = importlib.import_module("System")
+    vue = vars(fenetre)["native"].browser.webview
+    lus: list[object] = []
+
+    def lire() -> None:
+        coeur = vue.CoreWebView2
+        lus.append(
+            {
+                "adresses contrôlées par Microsoft": bool(
+                    coeur.Settings.IsReputationCheckingRequired
+                ),
+                "navigation gardée sur le disque": not coeur.Profile.IsInPrivateModeEnabled,
+                "fichiers du PC lisibles": "allow-file-access"
+                in str(vue.CreationProperties.AdditionalBrowserArguments),
+            }
+        )
+
+    vue.Invoke(systeme.Action(lire))
+    return lus[0]
+
+
 def piloter(fenetre: webview.Window) -> None:
-    fenetre.events.loaded.wait(30)
+    while not fenetre.events.loaded.wait(0.1):
+        if fenetre.events.closed.is_set():
+            return
+
+    def lire(code: str) -> object:
+        return fenetre.evaluate_js(code)
+
+    def commander(methode: str, reglages: dict[str, object]) -> object:
+        return outil(fenetre, methode, reglages)
+
+    def retrecir() -> list[int]:
+        fenetre.resize(300, 200)
+        return [fenetre.width, fenetre.height]
+
+    ordres: dict[str, Callable[..., object]] = {
+        "js": lire,
+        "outil": commander,
+        "réglages": lambda: reglages(fenetre),
+        "réduire": fenetre.minimize,
+        "réduite": lambda: int(vars(fenetre)["native"].WindowState.value__) == 1,
+        "rétrécir": retrecir,
+        "connexions": lambda: CONNEXIONS,
+    }
     repondre("prête")
     for ligne in sys.stdin:
         nom, *valeurs = json.loads(ligne)
-        match nom:
-            case "js":
-                repondre(fenetre.evaluate_js(valeurs[0]))
-            case "outil":
-                repondre(outil(fenetre, *valeurs))
-            case "réduire":
-                fenetre.minimize()
-                repondre(None)
-            case "réduite":
-                repondre(int(vars(fenetre)["native"].WindowState.value__) == 1)
-            case "connexions":
-                repondre(CONNEXIONS)
-            case "fermer":
-                repondre(None)
-                fenetre.destroy()
-                return
+        if nom == "fermer":
+            repondre(None)
+            fenetre.destroy()
+            return
+        repondre(ordres[nom](*valeurs))
 
 
 def enregistrer_en_boucle(dossier: Path) -> None:

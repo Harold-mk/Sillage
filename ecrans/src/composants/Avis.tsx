@@ -6,15 +6,13 @@ export const IMPREVU: Message = {
 };
 
 /** La note sous la page : une bonne nouvelle, ou un clic qui a échoué. */
-export function Avis({ avis, fermer }: { avis: Message; fermer?: () => void }) {
+export function Avis({ avis, fermer }: { avis: Message; fermer: () => void }) {
   return (
     <div className="avis" role={avis.role}>
       <span>{avis.texte}</span>
-      {fermer && (
-        <button type="button" className="bouton bouton-discret" onClick={fermer}>
-          Fermer
-        </button>
-      )}
+      <button type="button" className="bouton bouton-discret" onClick={fermer}>
+        Fermer
+      </button>
     </div>
   );
 }
