@@ -12,6 +12,14 @@ export type PageListe = {
   numeros: number[]; // dans le même ordre : deux entreprises peuvent porter le même nom
   details: { type: string; domaine: string; contact: string; a_completer: boolean }[];
   pages: Pages | null;
+  filtres: {
+    cle: Groupe;
+    titre: string;
+    options: { valeur: string | number; texte: string; choisie: boolean }[];
+  }[];
+  actifs: (Filtre & { texte: string })[];
+  voir: string;
+  domaines: { numero: number; nom: string; fiches: number }[];
   archivees: {
     titre: string;
     fiches: { numero: number; nom: string; type: string; domaine: string; le: string }[];
@@ -27,6 +35,8 @@ export type Pages = {
   numeros: (number | null)[];
 };
 
+type Groupe = "tailles" | "types" | "domaines" | "sources";
+export type Filtre = { cle: Groupe | "a_completer"; valeur: string | number };
 export type Criteres = {
   recherche: string;
   tailles: string[];
@@ -128,6 +138,10 @@ type Messages = {
   enregistrer: { envoi: Saisie & { autre: boolean }; reponse: Enregistrement<PageListe> };
   modifier: { envoi: Numero & Saisie & { autre: boolean }; reponse: Enregistrement<PageFiche> };
   lister: { envoi: Criteres; reponse: { page: PageListe } };
+  modifier_domaines: {
+    envoi: { numeros: number[]; noms: string[]; nouveau: string };
+    reponse: Refusee | { etat: "enregistree" };
+  };
   ouvrir_fiche: { envoi: Numero; reponse: { page: PageFiche } };
   ouvrir_fiche_connue: { envoi: { nom: string }; reponse: { page: PageFiche } };
   archiver: { envoi: Numero; reponse: EnregistrementSimple<PageFiche> };

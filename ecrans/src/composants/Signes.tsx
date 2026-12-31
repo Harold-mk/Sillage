@@ -1,5 +1,11 @@
 /** Les petits signes posés dans un bouton. Le mot à côté dit toujours la même chose. */
 const TRACES = {
+  filtrer: {
+    large: 18,
+    haut: 18,
+    trait:
+      "M2.5 5.5h5M12 5.5h3.5M2.5 12.5H6M10.5 12.5h5M11.9 5.5a2.1 2.1 0 1 1-4.2 0 2.1 2.1 0 0 1 4.2 0M10.3 12.5a2.1 2.1 0 1 1-4.2 0 2.1 2.1 0 0 1 4.2 0",
+  },
   retour: { large: 14, haut: 12, trait: "M13 6H1.5M6 1.5 1.5 6 6 10.5" },
   suite: { large: 14, haut: 12, trait: "M1 6h11.5M8 1.5 12.5 6 8 10.5" },
   ouvrir: { large: 8, haut: 14, trait: "m1 1 6 6-6 6" },
