@@ -91,4 +91,10 @@ def test_la_fenetre_ne_permet_que_le_necessaire(ouvrir: Ouvrir) -> None:
         "fichiers du PC lisibles": False,
     }
     # Les maquettes commencent à 1 120 de large : en dessous, les écrans ne sont pas dessinés.
-    assert fenetre.ordre("rétrécir") == [1120, 640]
+    tailles = fenetre.ordre("rétrécir")
+    assert isinstance(tailles, dict)
+    assert tailles["demandée"] == [1120, 640]
+    # L'écran des machines de GitHub n'a que 1 024 de large : Windows accorde alors moins.
+    assert tailles["obtenue"] == [
+        min(pair) for pair in zip([1120, 640], tailles["au plus"], strict=True)
+    ]

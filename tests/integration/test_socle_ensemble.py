@@ -74,7 +74,7 @@ def test_sans_internet(ouvrir: Ouvrir, tmp_path: Path) -> None:
     """Internet est coupé, et le composant d'affichage note chaque adresse demandée."""
     reseau = tmp_path / "reseau.json"
     coupe = f'--proxy-server=127.0.0.1:9 --log-net-log="{reseau}"'
-    fenetre = ouvrir(WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=coupe)
+    fenetre = ouvrir("--webview2", coupe)
     fenetre.voir("Ta liste est vide.")
     ajouter_au_clavier(fenetre, "Société Exemple")
     assert fenetre.ordre("connexions") == []
@@ -84,6 +84,7 @@ def test_sans_internet(ouvrir: Ouvrir, tmp_path: Path) -> None:
     fenetre.outil("Page.navigate", url="http://temoin.example.com/")
     fenetre.fermer()
 
+    assert reseau.exists(), "WebView2 n'a pas reçu les options du test"
     appeles = set(HOTE_APPELE.findall(reseau.read_text(encoding="utf-8", errors="replace")))
     assert "temoin.example.com" in appeles
     assert {hote for hote in appeles if not MICROSOFT.search(hote)} == {"temoin.example.com"}
@@ -105,7 +106,7 @@ def test_le_journal_ne_contient_aucun_nom(essai: Essai) -> None:
 @pytest.mark.exemple("socle-I5")
 def test_tout_au_clavier(ouvrir: Ouvrir) -> None:
     # À 125 %, Windows arrondit un trait de 2 px à 1,6 : la mesure se fait toujours à 100 %.
-    fenetre = ouvrir(WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--force-device-scale-factor=1")
+    fenetre = ouvrir("--webview2", "--force-device-scale-factor=1")
     fenetre.voir("Ta liste est vide.")
     for nom in ("Passer en sombre", "Ajouter une entreprise"):
         fenetre.aller_a(nom)

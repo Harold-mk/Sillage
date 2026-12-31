@@ -4,6 +4,7 @@ python tests/hote.py <dossier> [--sombre]     la vraie fenêtre, pilotée par le
                                  [--sans-explorateur]  aucun dossier ne s'ouvre
                                  [--panne-au-depart]   la liste se perd avant le premier écran
                                  [--fermee-apres 0.2]  la croix, 0,2 s après l'apparition
+                                 [--webview2 "..."]    des options de plus pour WebView2
 python tests/hote.py <dossier> --en-boucle    sans fenêtre : enregistre jusqu'à être tué
 """
 
@@ -73,6 +74,19 @@ def perdre_la_liste(dossier: Path) -> None:
         ouvrir(pont, theme, lieu, suite)
 
     vars(cadre)["ouvrir"] = ouvrir_trop_tard
+
+
+def donner_a_webview2(options: str) -> None:
+    """Par le code : dans un programme administrateur, WebView2 ignore ses variables."""
+    edge = importlib.import_module("webview.platforms.edgechromium")
+    normal = edge.WebView2
+
+    def demarrer(vue: WebView2, environnement: object) -> object:
+        if options not in vue.CreationProperties.AdditionalBrowserArguments:
+            vue.CreationProperties.AdditionalBrowserArguments += f" {options}"
+        return cast(object, normal.EnsureCoreWebView2Async(vue, environnement))
+
+    vars(edge)["WebView2"] = type("AvecOptions", (normal,), {"EnsureCoreWebView2Async": demarrer})
 
 
 def surveiller(evenement: str, details: tuple[Any, ...]) -> None:
@@ -151,9 +165,15 @@ def piloter(fenetre: webview.Window) -> None:
     def commander(methode: str, reglages: dict[str, object]) -> object:
         return outil(fenetre, methode, reglages)
 
-    def retrecir() -> list[int]:
+    def retrecir() -> dict[str, list[int]]:
         fenetre.resize(300, 200)
-        return [fenetre.width, fenetre.height]
+        echelle = vars(fenetre)["native"]._scale
+        return {
+            "demandée": list(fenetre.min_size),
+            "obtenue": [fenetre.width, fenetre.height],
+            # Windows ramène un minimum trop grand à la taille de l'écran, moins 2.
+            "au plus": [int((bureau.GetSystemMetrics(sens) - 2) / echelle) for sens in (0, 1)],
+        }
 
     ordres: dict[str, Callable[..., object]] = {
         "js": lire,
@@ -192,5 +212,7 @@ if __name__ == "__main__":
     else:
         if "--panne-au-depart" in sys.argv:
             perdre_la_liste(Path(sys.argv[1]))
+        if "--webview2" in sys.argv:
+            donner_a_webview2(sys.argv[sys.argv.index("--webview2") + 1])
         suite = fermer_apres if "--fermee-apres" in sys.argv else piloter
         sys.exit(demarrage.principal([sys.argv[1]], WindowsDuTest(), quand_ouverte=suite))
