@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import lecteurs
 from sillage.entreprises.adaptateurs import lecture
 from sillage.entreprises.adaptateurs.lecture import LectureEnCours, lire
 from sillage.entreprises.cas_usage.importation import Rejet
@@ -103,21 +104,6 @@ def test_dix_mo_tout_juste_passent(tmp_path: Path) -> None:
     rendu = lire(fichier)
     assert isinstance(rendu, Tableau)
     assert rendu.lignes[0].remarques == ("Notes trop longues : laissées vides.",)
-
-
-def lecteurs(fichier: Path) -> str:
-    """Les programmes de lecture encore en route pour ce fichier."""
-    demande = (
-        "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\""
-        f" | Where-Object CommandLine -like '*{fichier.parent.name}*{fichier.name}*'"
-        " | ForEach-Object ProcessId"
-    )
-    return subprocess.run(  # noqa: S603
-        ["powershell", "-NoProfile", "-Command", demande],  # noqa: S607
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
 
 
 @pytest.mark.exigence("SEC-04")

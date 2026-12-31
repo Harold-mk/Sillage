@@ -9,6 +9,7 @@ import type { Criteres, Filtre, PageListe } from "../pont";
 
 type Gestes = {
   ajouter: () => void;
+  importer: () => void;
   ouvrir: (numero: number) => void;
   completer: (numero: number, cible: string) => void;
   remettre: (numero: number) => void;
@@ -22,6 +23,7 @@ type Props = Gestes & { page: PageListe };
 
 export function Liste({ page, ...gestes }: Props) {
   const [filtrer, setFiltrer] = useState(false);
+  const [ouvertes, setOuvertes] = useState(false); // gardé quand un filtre cache les archivées
   const fermer = () => {
     setFiltrer(false);
     document.getElementById("filtrer")?.focus();
@@ -31,13 +33,7 @@ export function Liste({ page, ...gestes }: Props) {
       <EnTete titre={page.titre} suite={page.suite} sous={page.sous} dessin={<Ville />} />
       <div className="corps">
         {page.vide ? (
-          <Bloc
-            haut="Ta première entreprise"
-            phrase="Le nom suffit pour commencer"
-            texte="Elle rejoint ta liste, avec ou sans candidature."
-          >
-            <Ajouter aspect="bouton bouton-blanc" ajouter={gestes.ajouter} />
-          </Bloc>
+          <Commencer {...gestes} />
         ) : (
           <>
             {page.a_completer && <ACompleter fiches={page.a_completer} {...gestes} />}
@@ -52,6 +48,7 @@ export function Liste({ page, ...gestes }: Props) {
                 <Signe nom="filtrer" />
                 Filtrer
               </button>
+              <Importer aspect="bouton" importer={gestes.importer} />
               <Ajouter aspect="bouton" ajouter={gestes.ajouter} />
             </div>
             {filtrer && <Filtres page={page} fermer={fermer} {...gestes} />}
@@ -59,9 +56,41 @@ export function Liste({ page, ...gestes }: Props) {
             {page.noms.length > 0 ? <Tableau page={page} {...gestes} /> : <Rien {...gestes} />}
           </>
         )}
-        {page.archivees && <Archivees archivees={page.archivees} {...gestes} />}
+        {page.archivees && (
+          <Archivees
+            archivees={page.archivees}
+            ouvertes={ouvertes}
+            basculer={() => setOuvertes(!ouvertes)}
+            ouvrir={gestes.ouvrir}
+            remettre={gestes.remettre}
+          />
+        )}
       </div>
     </>
+  );
+}
+
+/** La liste vide : tout d'un coup avec un fichier, ou une par une. */
+function Commencer({ importer, ajouter }: Pick<Gestes, "importer" | "ajouter">) {
+  return (
+    <div className="commencer">
+      <Bloc
+        haut="Tu as déjà une liste ?"
+        phrase="Importe-la en une fois"
+        texte="Sillage te donne un modèle à remplir dans Excel, et te montre tout avant d’enregistrer."
+      >
+        <Importer aspect="bouton bouton-blanc" importer={importer} />
+      </Bloc>
+      <section aria-labelledby="une-par-une">
+        <h2 id="une-par-une" className="section">
+          Ou une par une
+        </h2>
+        <p className="explication">
+          Le nom suffit pour commencer. Le reste s’ajoute quand tu le connais.
+        </p>
+        <Ajouter aspect="souligne" ajouter={ajouter} />
+      </section>
+    </div>
   );
 }
 
@@ -115,6 +144,14 @@ function Ajouter({ aspect, ajouter }: Pick<Gestes, "ajouter"> & { aspect: string
   return (
     <button id="ajouter" type="button" className={aspect} onClick={ajouter}>
       Ajouter une entreprise
+    </button>
+  );
+}
+
+function Importer({ aspect, importer }: Pick<Gestes, "importer"> & { aspect: string }) {
+  return (
+    <button id="importer" type="button" className={aspect} onClick={importer}>
+      Importer un fichier
     </button>
   );
 }
@@ -229,18 +266,14 @@ function Nom({ numero, nom, type, ouvrir }: Entreprise) {
 
 type Cachees = Pick<Gestes, "ouvrir" | "remettre"> & {
   archivees: NonNullable<PageListe["archivees"]>;
+  ouvertes: boolean;
+  basculer: () => void;
 };
 
-function Archivees({ archivees, ouvrir, remettre }: Cachees) {
-  const [ouvertes, setOuvertes] = useState(false);
+function Archivees({ archivees, ouvertes, basculer, ouvrir, remettre }: Cachees) {
   return (
     <>
-      <button
-        type="button"
-        className="archivees"
-        aria-expanded={ouvertes}
-        onClick={() => setOuvertes(!ouvertes)}
-      >
+      <button type="button" className="archivees" aria-expanded={ouvertes} onClick={basculer}>
         {archivees.titre}
         <Signe nom={ouvertes ? "haut" : "bas"} />
       </button>

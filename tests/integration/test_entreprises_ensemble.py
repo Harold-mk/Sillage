@@ -331,8 +331,8 @@ def test_tout_le_module_au_clavier(ouvrir: Ouvrir, essai: Essai, tmp_path: Path)
         fenetre.aller_a(nom, touches)
         assert fenetre.lire(ENTOURE, bool), f"« {nom} » ne se voit pas quand il est actif"
 
-    def activer(nom: str) -> None:
-        aller(nom)
+    def activer(nom: str, touches: int = 12) -> None:
+        aller(nom, touches)
         fenetre.touche("Enter")
 
     # Ajouter, avec un choix dans un menu
@@ -358,7 +358,7 @@ def test_tout_le_module_au_clavier(ouvrir: Ouvrir, essai: Essai, tmp_path: Path)
     activer("Modifier la fiche")
     fenetre.voir("Modifier la fiche.")
     fenetre.taper(" Bis")
-    activer("Enregistrer")
+    activer("Enregistrer", 20)  # ici, tous les champs de la fiche sont dépliés
     fenetre.voir("Modifications enregistrées.")
     activer("Archiver ou supprimer")
     activer("Archiver")
@@ -430,6 +430,7 @@ def test_chaque_ecran_du_module_se_lit(
     fenetre.choisir("Domaine")
     controler_l_ecran(fenetre, "à compléter")
     fenetre.touche("Escape")
+    fenetre.remplir("Activité", "Leur activité.")
     fenetre.touche("Escape")
     fenetre.voir("Saisie abandonnée.")
     fenetre.remplir("Chercher une entreprise", "laure")

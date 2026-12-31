@@ -361,6 +361,21 @@ def lancer_seul(dossier: Path, *options: str, **variables: str) -> tuple[int, li
     return fini.returncode, [" ".join(ligne.split()) for ligne in lignes if ligne != "prête"]
 
 
+def lecteurs(fichier: Path) -> str:
+    """Les programmes de lecture encore en route pour ce fichier."""
+    demande = (
+        "Get-CimInstance Win32_Process -Filter \"Name like 'python%'\""
+        f" | Where-Object CommandLine -like '*{fichier.parent.name}*{fichier.name}*'"
+        " | ForEach-Object ProcessId"
+    )
+    return subprocess.run(  # noqa: S603
+        ["powershell", "-NoProfile", "-Command", demande],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
 def place(nom: str, dans: str = "body") -> str:
     """Le code qui donne le milieu d'un bouton ou d'un lien, ou rien s'il n'est pas à l'écran."""
     condition = f"(x.getAttribute('aria-label') || x.innerText).trim() === {json.dumps(nom)}"

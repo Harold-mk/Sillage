@@ -6,6 +6,7 @@ import { Recherche } from "./composants/Recherche";
 import { useSommeil } from "./composants/sommeil";
 import { Erreur } from "./pages/Erreur";
 import { Fiche, Supprimee } from "./pages/Fiche";
+import { Importation } from "./pages/Importation";
 import { Liste } from "./pages/Liste";
 import { Saisie } from "./pages/Saisie";
 import {
@@ -15,6 +16,7 @@ import {
   type Filtre,
   type Page,
   type PageFiche,
+  type PageImport,
   type PageListe,
   type PageSaisie,
   type Theme,
@@ -23,6 +25,14 @@ import {
 /** Comment on est arrivé sur la page : où le clavier reprend, et la page d'avant. */
 type Arrivee = { cible?: string; avant?: Vue };
 type Vue = { page: Page; arrivee: Arrivee; entamee?: boolean };
+
+/** Un fichier lâché à côté de la zone prévue remplacerait la page de Sillage par son contenu. */
+const retenir = (depot: DragEvent) => {
+  if (!depot.dataTransfer?.types.includes("Files")) return;
+  depot.preventDefault();
+  const zone = depot.target instanceof Element && depot.target.closest(".depot");
+  if (!zone) depot.dataTransfer.dropEffect = "none";
+};
 
 const SANS_FILTRE: Criteres = {
   recherche: "",
@@ -67,20 +77,42 @@ export function App() {
     setMessage(undefined);
     if (message?.question) document.getElementById("plus")?.focus();
   };
+  const voirLaListe = (choix: Criteres, cible: string) =>
+    essayer(async () => montrer({ ...(await demander("lister", choix)), arrivee: { cible } }));
+  const importer = () =>
+    essayer(async () => montrer({ ...(await demander("ouvrir_import", {})), arrivee: {} }));
+  const recevoirLImport = (page: PageImport) => {
+    setMessage(undefined);
+    setVue((avant) => (avant?.page.genre === "import" ? { ...avant, page } : avant));
+  };
+  const abandonnerLImport = () =>
+    essayer(async () => recevoirLImport((await demander("abandonner_import", {})).page));
+  /** Échap annule d'abord la lecture ou l'aperçu, puis revient à la liste. */
+  const quitterLImport = ({ etape }: PageImport) =>
+    etape === "lecture" || etape === "apercu"
+      ? abandonnerLImport()
+      : voirLaListe(criteres.current, "importer");
   const echap = useEffectEvent((touche: KeyboardEvent) => {
     if (touche.key !== "Escape") return;
     if (message?.question) fermerLaQuestion();
     else if (vue?.page.genre === "saisie") abandonner();
+    else if (vue?.page.genre === "import") quitterLImport(vue.page);
   });
 
   useEffect(() => {
     window.addEventListener("keydown", echap);
+    window.addEventListener("dragover", retenir);
+    window.addEventListener("drop", retenir);
     // Sans réponse, il n'y a pas de page : Python ferme la fenêtre, et Windows le dit.
     demander("ouvrir", {}).then((depart) => {
       setTheme(depart.theme);
       setVue({ page: depart.page, arrivee: {} });
     });
-    return () => window.removeEventListener("keydown", echap);
+    return () => {
+      window.removeEventListener("keydown", echap);
+      window.removeEventListener("dragover", retenir);
+      window.removeEventListener("drop", retenir);
+    };
   }, []);
   const arrivee = vue?.arrivee;
   useLayoutEffect(() => {
@@ -109,11 +141,15 @@ export function App() {
     essayer(async () => commencer(await demander("commencer_saisie", {}), "ajouter"));
   const modifier = (numero: number, cible: string) =>
     essayer(async () => commencer(await demander("commencer_modification", { numero }), cible));
-  const voirLaListe = () =>
-    essayer(async () => {
-      const cible = page.genre === "fiche" ? `fiche-${page.numero}` : "ajouter";
-      montrer({ ...(await demander("lister", criteres.current)), arrivee: { cible } });
-    });
+  const revenir = () => {
+    const cibles = {
+      fiche: page.genre === "fiche" ? `fiche-${page.numero}` : "",
+      import: "importer",
+    };
+    const cible =
+      page.genre === "fiche" || page.genre === "import" ? cibles[page.genre] : "ajouter";
+    voirLaListe(criteres.current, cible);
+  };
   /** La même page, avec d'autres entreprises : ni le clavier ni l'écran ne bougent. */
   const relister = async (champs: Partial<Criteres>) => {
     const avant = criteres.current;
@@ -218,7 +254,7 @@ export function App() {
         <Menu
           theme={theme}
           changerTheme={changerTheme}
-          allerALaListe={page.genre === "saisie" ? abandonner : voirLaListe}
+          allerALaListe={page.genre === "saisie" ? abandonner : revenir}
         />
       )}
       <main>
@@ -230,6 +266,7 @@ export function App() {
           <Liste
             page={page}
             ajouter={ajouter}
+            importer={importer}
             ouvrir={ouvrir}
             remettre={(numero) => deplacer("remettre", numero)}
             chercher={chercher}
@@ -243,7 +280,7 @@ export function App() {
         {page.genre === "fiche" && (
           <Fiche
             page={page}
-            voirLaListe={voirLaListe}
+            voirLaListe={revenir}
             modifier={() => modifier(page.numero, "modifier")}
             archiver={() => deplacer("archiver", page.numero)}
             remettre={() => deplacer("remettre", page.numero)}
@@ -252,7 +289,18 @@ export function App() {
             essayer={essayer}
           />
         )}
-        {page.genre === "supprimee" && <Supprimee page={page} voirLaListe={voirLaListe} />}
+        {page.genre === "supprimee" && <Supprimee page={page} voirLaListe={revenir} />}
+        {page.genre === "import" && (
+          <Importation
+            page={page}
+            recevoir={recevoirLImport}
+            annoncer={setMessage}
+            abandonner={abandonnerLImport}
+            voirLaListe={revenir}
+            voirTout={() => voirLaListe(SANS_FILTRE, "filtrer")}
+            essayer={essayer}
+          />
+        )}
         {page.genre === "saisie" && (
           <Saisie
             page={page}
