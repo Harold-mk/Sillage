@@ -3,7 +3,9 @@ name = "sillage"
 version = "0.0.0"
 description = "Suivre et améliorer ses candidatures, sur son PC"
 requires-python = ">=3.13,<3.14"
-dependencies = []
+dependencies = [
+    "pywebview==6.2.1",
+]
 
 [dependency-groups]
 dev = ["ruff", "mypy", "import-linter", "pytest", "pytest-cov", "pytest-socket", "pip-audit"]
