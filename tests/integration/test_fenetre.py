@@ -1,5 +1,7 @@
 """La vraie fenêtre : ce qu'elle permet, comment elle revient, et ce qu'elle fait sans page."""
 
+import os
+import signal
 from collections.abc import Callable
 from pathlib import Path
 
@@ -46,6 +48,38 @@ def test_une_liste_perdue_au_premier_affichage_se_dit(ecran_fabrique: Path, essa
     assert lancer_seul(essai.dossier, "--panne-au-depart") == (1, [PAS_OUVERT])
     journal = (essai.dossier / "journal.txt").read_text(encoding="utf-8")
     assert "erreur imprévue, OperationalError" in journal
+
+
+@pytest.mark.exemple("socle-21")
+@pytest.mark.parametrize("secondes", ["0", "0.1", "0.2"])
+def test_une_fenetre_fermee_aussitot_ouverte_n_est_pas_une_panne(
+    ecran_fabrique: Path, essai: Essai, secondes: str
+) -> None:
+    """WebView2, fermé avant d'être prêt, annonce un échec : rien n'a pourtant raté."""
+    assert ecran_fabrique.exists()
+    assert lancer_seul(essai.dossier, "--fermee-apres", secondes) == (0, [])
+    journal = (essai.dossier / "journal.txt").read_text(encoding="utf-8")
+    assert "erreur" not in journal
+
+
+@pytest.mark.exemple("socle-22")
+def test_un_programme_que_webview2_relance_ne_ferme_rien(ouvrir: Ouvrir) -> None:
+    """Celui de la carte graphique peut s'arrêter : WebView2 le remplace seul."""
+    fenetre = ouvrir()
+    fenetre.voir("Ta liste est vide.")
+
+    def carte_graphique() -> int | None:
+        numeros = fenetre.ordre("programmes")
+        assert isinstance(numeros, dict)
+        return numeros.get("Gpu")
+
+    arrete = carte_graphique()
+    assert arrete is not None
+    os.kill(arrete, signal.SIGTERM)
+    fenetre.attendre(lambda: carte_graphique() not in {None, arrete}, "le programme relancé")
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.fermer()
 
 
 @pytest.mark.exigence("SEC-02")

@@ -65,6 +65,8 @@ def ouvrir(
     affichee, perdue = threading.Event(), threading.Event()
 
     def abandonner() -> None:
+        if fenetre.events.closing.is_set():
+            return  # elle se ferme déjà : WebView2, interrompu, n'est pas en panne
         perdue.set()
         fenetre.destroy()
 

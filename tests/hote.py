@@ -3,6 +3,7 @@
 python tests/hote.py <dossier> [--sombre]     la vraie fenêtre, pilotée par le test
                                  [--sans-explorateur]  aucun dossier ne s'ouvre
                                  [--panne-au-depart]   la liste se perd avant le premier écran
+                                 [--fermee-apres 0.2]  la croix, 0,2 s après l'apparition
 python tests/hote.py <dossier> --en-boucle    sans fenêtre : enregistre jusqu'à être tué
 """
 
@@ -11,6 +12,7 @@ import json
 import sqlite3
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol, cast
@@ -20,11 +22,12 @@ import webview
 from sillage import demarrage
 from sillage.socle import fenetre as cadre
 from sillage.socle.pont import Pont
-from sillage.socle.windows import Windows
+from sillage.socle.windows import Windows, bureau
 
 SORTIE = sys.stdout
 RESEAU = {"socket.connect", "socket.bind", "socket.getaddrinfo", "socket.sendto"}
 CONNEXIONS: list[str] = []
+FERMER = 0x10  # WM_CLOSE, ce que la croix envoie à la fenêtre
 
 
 class WindowsDuTest(Windows):
@@ -131,6 +134,12 @@ def programmes(vue: WebView2) -> object:
     return {str(lance.Kind): int(lance.ProcessId) for lance in lances}
 
 
+def fermer_apres(fenetre: webview.Window) -> None:
+    numero = cadre.poignee(fenetre)
+    time.sleep(float(sys.argv[sys.argv.index("--fermee-apres") + 1]))
+    bureau.PostMessageW(numero, FERMER, 0, 0)
+
+
 def piloter(fenetre: webview.Window) -> None:
     while not fenetre.events.loaded.wait(0.1):
         if fenetre.events.closed.is_set():
@@ -183,4 +192,5 @@ if __name__ == "__main__":
     else:
         if "--panne-au-depart" in sys.argv:
             perdre_la_liste(Path(sys.argv[1]))
-        sys.exit(demarrage.principal([sys.argv[1]], WindowsDuTest(), quand_ouverte=piloter))
+        suite = fermer_apres if "--fermee-apres" in sys.argv else piloter
+        sys.exit(demarrage.principal([sys.argv[1]], WindowsDuTest(), quand_ouverte=suite))
