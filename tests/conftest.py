@@ -111,7 +111,12 @@ class Essai:
         return self.saisir(nom, autre=autre)
 
     def noms(self) -> list[str]:
-        return list(self.demander("ouvrir")["page"]["noms"])
+        """Toute la liste, page après page."""
+        page = self.lister()
+        noms = list(page["noms"])
+        for numero in range(2, (page["pages"] or {"derniere": 1})["derniere"] + 1):
+            noms += self.lister(page=numero)["noms"]
+        return noms
 
     def saisir(self, nom: str, **champs: Champ) -> dict[str, Any]:
         """Enregistre une fiche comme le formulaire : les champs non cités sont vides."""

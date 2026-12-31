@@ -222,9 +222,11 @@ def piloter(fenetre: webview.Window) -> None:
 
 
 def enregistrer_en_boucle(dossier: Path) -> None:
-    pont = demarrage.preparer(dossier, WindowsDuTest()).pont
+    sillage = demarrage.preparer(dossier, WindowsDuTest())
+    pont, base = sillage.pont, sillage.base
+    assert base is not None
     vide = pont.demander({"action": "commencer_saisie"})["page"]["saisie"]
-    depart = len(pont.demander({"action": "ouvrir"})["page"]["noms"])
+    depart = base.execute("SELECT count(*) FROM entreprise").fetchone()[0]
     for numero in range(depart, depart + 100_000):
         nom = f"Société Exemple {numero}"
         reponse = pont.demander({**vide, "action": "enregistrer", "nom": nom, "autre": False})

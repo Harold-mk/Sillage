@@ -13,6 +13,7 @@ import webview
 from sillage.entreprises import interface
 from sillage.entreprises.adaptateurs.fiches import FichesSqlite
 from sillage.entreprises.adaptateurs.liste import ListeSqlite
+from sillage.entreprises.interface.liste import PontDeLaListe
 from sillage.socle import base, fenetre
 from sillage.socle.apparence import Apparence
 from sillage.socle.horloge import Horloge, aujourd_hui
@@ -112,13 +113,14 @@ def _assembler(
         "changer_theme": Action(apparence.changer, {}),
         "ouvrir_dossier": Action(ouvrir_dossier, {}),
     }
-    liste = ListeSqlite(connexion) if connexion else None
-    if connexion and liste:
-        fiches = FichesSqlite(connexion, journal)
-        actions |= interface.actions(fiches, liste, windows, horloge)
+    liste: PontDeLaListe | None = None
+    if connexion:
+        rangement = ListeSqlite(connexion, journal)
+        liste = PontDeLaListe(rangement, rangement, horloge)
+        actions |= interface.actions(FichesSqlite(connexion, journal), liste, windows, horloge)
 
     def ouvrir() -> dict[str, Any]:
-        page = interface.page(liste) if liste else refus
+        page = liste.page() if liste else refus
         return {"theme": apparence.theme, "page": page}
 
     ouvrir()  # une liste illisible se découvre ici, et non devant une fenêtre vide

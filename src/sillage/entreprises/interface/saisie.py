@@ -8,9 +8,8 @@ from typing import Any
 from sillage.commun.phrases import enumerer, jour_long, majuscule
 from sillage.entreprises.cas_usage import fiche as gestes
 from sillage.entreprises.cas_usage.fiche import Connue, Enregistree, FicheLue, Fiches, Refusee
-from sillage.entreprises.cas_usage.liste import Liste
 from sillage.entreprises.interface import fiche as page_fiche
-from sillage.entreprises.interface import liste as page_liste
+from sillage.entreprises.interface.liste import PontDeLaListe
 from sillage.entreprises.interface.reponses import Reponse, alerte, enregistree, refus
 from sillage.entreprises.regles.domaines import nommer, refus_du_domaine
 from sillage.entreprises.regles.fiche import SOURCES, TAILLES, TYPES, Contact, Fiche, manque
@@ -32,7 +31,7 @@ class PontDeLaSaisie:
     """Ce que le formulaire peut demander."""
 
     fiches: Fiches
-    liste: Liste
+    liste: PontDeLaListe
     aujourd_hui: Horloge
 
     def _page(self, lue: FicheLue | None) -> Reponse:
@@ -62,7 +61,7 @@ class PontDeLaSaisie:
         match gestes.enregistrer(self.fiches, *lire(saisie), autre):
             case Enregistree(numero):
                 note = f"{self.fiches.lire(numero).fiche.nom} rejoint ta liste."
-                return enregistree(page_liste.page(self.liste), note)
+                return enregistree(self.liste.page_avec(numero), note)
             case autrement:
                 return _pas_enregistree(autrement)
 
