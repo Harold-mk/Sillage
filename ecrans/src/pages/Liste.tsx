@@ -1,10 +1,10 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { Bloc } from "../composants/Bloc";
 import { EnTete } from "../composants/EnTete";
 import { Ville } from "../dessins/Ville";
 import type { PageListe } from "../pont";
 
-type Depart = { ajouter: () => void; deRetour: boolean };
+type Depart = { ajouter: () => void };
 type Props = Depart & { page: PageListe; avis: ReactNode };
 
 export function Liste({ page, avis, ...depart }: Props) {
@@ -29,14 +29,9 @@ export function Liste({ page, avis, ...depart }: Props) {
   );
 }
 
-/** Au retour de la saisie, le clavier reprend sur ce bouton : c'est de lui qu'il était parti. */
-function Ajouter({ aspect, ajouter, deRetour }: Depart & { aspect: string }) {
-  const bouton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (deRetour) bouton.current?.focus();
-  }, [deRetour]);
+function Ajouter({ aspect, ajouter }: Depart & { aspect: string }) {
   return (
-    <button ref={bouton} type="button" className={aspect} onClick={ajouter}>
+    <button id="ajouter" type="button" className={aspect} onClick={ajouter}>
       Ajouter une entreprise
     </button>
   );

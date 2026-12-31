@@ -125,7 +125,7 @@ def test_chaque_ecran_se_lit(ouvrir: Ouvrir, theme: str) -> None:
     controler_l_ecran(fenetre, "refus")
     fenetre.taper("Société Exemple")
     fenetre.touche("Enter")
-    fenetre.voir("rejoint ta liste.")
+    fenetre.voir("Société Exemple rejoint ta liste.")
     controler_l_ecran(fenetre, "liste remplie")
     fenetre.cliquer("Ajouter une entreprise")
     fenetre.voir("Qui est-ce ?")

@@ -7,6 +7,7 @@ from contextlib import closing
 import pytest
 
 from conftest import Essai, Fenetre
+from ecran import ENTOURE
 
 Ouvrir = Callable[..., Fenetre]
 ROLE_DE_LA_NOTE = "document.querySelector('.avis').getAttribute('role')"
@@ -25,7 +26,7 @@ def test_deux_envois_rapproches_n_enregistrent_qu_une_fois(ouvrir: Ouvrir, essai
     fenetre.ordre(
         "js", "for (let i = 0; i < 3; i++) document.querySelector('form').requestSubmit()"
     )
-    fenetre.voir("rejoint ta liste.")
+    fenetre.voir("Société Exemple rejoint ta liste.")
     fenetre.fermer()
     assert essai.noms() == ["Société Exemple", "Société Exemple"]
 
@@ -140,5 +141,71 @@ def test_un_lecteur_d_ecran_annonce_la_nouvelle_entreprise(ouvrir: Ouvrir) -> No
     fenetre.voir("Qui est-ce ?")
     fenetre.taper("Société Exemple")
     fenetre.touche("Enter")
-    fenetre.voir("rejoint ta liste.")
+    fenetre.voir("Société Exemple rejoint ta liste.")
     assert fenetre.lire(ROLE_DE_LA_NOTE, str) == "status"
+
+
+@pytest.mark.exigence("QUA-01")
+@pytest.mark.exemple("entreprises-01")
+def test_un_menu_se_parcourt_au_clavier(ouvrir: Ouvrir) -> None:
+    fenetre = ouvrir("--webview2", "--force-device-scale-factor=1")
+    actif = "document.activeElement.innerText"
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.taper("Société Exemple")
+    fenetre.touche("Tab")
+    fenetre.touche("ArrowDown")
+    fenetre.voir("Moins de 10 salariés")
+    assert fenetre.lire(actif, str) == "Moins de 10 salariés"
+    assert fenetre.lire(ENTOURE, bool), "le choix actif ne se voit pas"
+    fenetre.touche("ArrowUp")
+    assert fenetre.lire(actif, str) == "5 000 salariés et plus", "les flèches font le tour"
+    fenetre.touche("Escape")
+    fenetre.attendre(lambda: "Moins de" not in fenetre.texte(), "le menu fermé")
+    assert fenetre.lire(actif, str).startswith("Taille"), "Échap rend le clavier au champ"
+    fenetre.touche("Enter")
+    fenetre.touche("Enter")
+    fenetre.voir("Taille Moins de 10 salariés")
+    assert fenetre.lire(actif, str).startswith("Taille")
+    fenetre.touche("Enter")
+    fenetre.touche("Enter")
+    fenetre.voir("Taille Choisir")  # le même choix une seconde fois l'enlève
+    fenetre.touche("Tab")
+    fenetre.touche("Enter")
+    fenetre.voir("Start-up")
+    fenetre.cliquer("Le reste, si tu le connais")
+    fenetre.attendre(lambda: "Start-up" not in fenetre.texte(), "le menu fermé par un clic dehors")
+
+
+@pytest.mark.exemple("entreprises-11")
+def test_entree_ajoute_le_domaine_sans_enregistrer_la_fiche(ouvrir: Ouvrir, essai: Essai) -> None:
+    fenetre = ouvrir()
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.taper("Société Exemple")
+    fenetre.choisir("Domaine")
+    fenetre.remplir("Nouveau domaine", "énergie", dans="[role=menu]")
+    fenetre.touche("Enter")
+    fenetre.voir("Domaine Énergie")  # celui qui existe déjà, pas un second
+    fenetre.touche("Enter")
+    fenetre.voir("Il manque le nom du domaine.")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.fermer()
+    assert essai.noms() == []
+
+
+@pytest.mark.exigence("QUA-01")
+@pytest.mark.exemple("entreprises-12")
+def test_le_champ_a_corriger_devient_actif(ouvrir: Ouvrir) -> None:
+    fenetre = ouvrir()
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.taper("Société Exemple")
+    fenetre.cliquer("Le reste, si tu le connais")
+    fenetre.remplir("SIREN", "12")
+    fenetre.cliquer("Le reste, si tu le connais")
+    fenetre.cliquer("Enregistrer")
+    fenetre.voir("9 chiffres")
+    fenetre.attendre(lambda: fenetre.lire("document.activeElement.id", str) == "siren", "le SIREN")
+    lie = "document.getElementById(document.activeElement.getAttribute('aria-describedby'))"
+    assert "9 chiffres" in fenetre.lire(f"{lie}.innerText", str)

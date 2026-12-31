@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { REFUS } from "./Champ";
 
 type Props = {
   haut: string;
   phrase: string;
   texte?: string;
-  alerte?: string;
+  alerte?: string | undefined;
   role?: "alert";
   children?: ReactNode;
 };
@@ -17,11 +18,11 @@ export function Bloc({ haut, phrase, texte, alerte, role, children }: Props) {
       <p className="phrase">{phrase}</p>
       {texte && <p className="gris">{texte}</p>}
       {alerte && (
-        <p className="alerte" role="alert">
+        <p id={REFUS} className="alerte" role="alert">
           {alerte}
         </p>
       )}
-      {children}
+      {children && <div className="gestes">{children}</div>}
     </section>
   );
 }

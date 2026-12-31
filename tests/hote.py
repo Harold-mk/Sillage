@@ -212,13 +212,24 @@ def piloter(fenetre: webview.Window) -> None:
         "choisira": lambda geste, chemin: CHOIX.update({geste: chemin}),
     }
     repondre("prête")
+    try:
+        fini = obeir(ordres)
+    except Exception:
+        fenetre.destroy()  # le test échoue tout de suite, au lieu d'attendre son délai
+        raise
+    if fini:
+        fenetre.destroy()
+
+
+def obeir(ordres: dict[str, Callable[..., object]]) -> bool:
+    """Suit les ordres du test. Vrai s'il a demandé de fermer la fenêtre."""
     for ligne in sys.stdin:
         nom, *valeurs = json.loads(ligne)
         if nom == "fermer":
             repondre(None)
-            fenetre.destroy()
-            return
+            return True
         repondre(ordres[nom](*valeurs))
+    return False
 
 
 def enregistrer_en_boucle(dossier: Path) -> None:
