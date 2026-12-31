@@ -1,0 +1,64 @@
+"""Ce que l'utilisateur peut faire avec sa liste d'entreprises."""
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from sillage.entreprises import regles
+
+PC_REFUSE = "Pas enregistré : ton PC refuse l’écriture. Vérifie l’espace libre, puis réessaie."
+
+
+class EcritureRefuseeError(Exception):
+    """Le PC a refusé d'écrire : rien n'est enregistré."""
+
+
+class Entreprises(Protocol):
+    """Là où la liste est rangée."""
+
+    def noms(self) -> list[str]: ...
+
+    def nom_connu(self, recherche: str) -> str | None: ...
+
+    def ajouter(self, nom: str, recherche: str) -> None: ...
+
+
+@dataclass(frozen=True)
+class Enregistree:
+    nom: str
+
+
+@dataclass(frozen=True)
+class Connue:
+    nom: str
+
+
+@dataclass(frozen=True)
+class Refusee:
+    message: str
+
+
+def lister(entreprises: Entreprises) -> list[str]:
+    return sorted(entreprises.noms(), key=regles.ordre_alphabetique)
+
+
+def deja_connue(entreprises: Entreprises, saisie: str) -> str | None:
+    """Le nom déjà dans la liste, si la saisie désigne la même entreprise."""
+    return entreprises.nom_connu(regles.nom_de_recherche(saisie))
+
+
+def enregistrer(
+    entreprises: Entreprises, saisie: str, autre: bool
+) -> Enregistree | Connue | Refusee:
+    """« autre » : l'utilisateur a vu l'alerte, et confirme que c'est une autre entreprise."""
+    nom = regles.nettoyer_nom(saisie)
+    refus = regles.refus_du_nom(nom)
+    if refus:
+        return Refusee(refus)
+    connue = None if autre else deja_connue(entreprises, nom)
+    if connue:
+        return Connue(connue)
+    try:
+        entreprises.ajouter(nom, regles.nom_de_recherche(nom))
+    except EcritureRefuseeError:
+        return Refusee(PC_REFUSE)
+    return Enregistree(nom)

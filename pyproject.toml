@@ -74,7 +74,7 @@ include_external_packages = true
 name = "Dans un module : interface et adaptateurs, puis cas d'usage, puis règles"
 type = "layers"
 layers = ["(interface) | (adaptateurs)", "(cas_usage)", "(regles)"]
-containers = []   # chaque module s'ajoute ici
+containers = ["sillage.entreprises"]   # chaque module s'ajoute ici
 
 [[tool.importlinter.contracts]]
 name = "Les règles métier ne connaissent ni la base, ni les fichiers, ni l'IA, ni l'écran"
