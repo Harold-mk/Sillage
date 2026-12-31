@@ -134,6 +134,18 @@ def test_un_contact_connu_se_complete(
     assert (retenue.ajouts, retenue.remarques) == (ajouts, remarques)
 
 
+@pytest.mark.exigence("ENT-07")
+@pytest.mark.exemple("entreprises-44")
+def test_entre_deux_homonymes_le_premier_se_complete() -> None:
+    contacts = (ContactLu(3, SACHA), ContactLu(4, replace(SACHA, mail="autre@example.com")))
+    retenue = seule(
+        [ligne(2, DEPART.nom, Contact("Sacha Témoin", "Recrutement"))],
+        FicheLue(7, DEPART, contacts),
+    )
+    complete = ContactLu(3, replace(SACHA, fonction="Recrutement"))
+    assert retenue.fiche.contacts == (complete, contacts[1])
+
+
 @pytest.mark.exigence("ENT-06")
 @pytest.mark.exemple("entreprises-45")
 def test_deux_lignes_reunies() -> None:

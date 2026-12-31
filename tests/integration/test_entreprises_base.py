@@ -185,7 +185,9 @@ def test_un_refus_du_pc_annule_tout(fiches: FichesSqlite, connexion: sqlite3.Con
 @pytest.mark.exigence("ENT-07")
 @pytest.mark.exemple("entreprises-41")
 @pytest.mark.exemple("entreprises-42")
-def test_un_import_se_range_comme_il_a_ete_prevu(fiches: FichesSqlite, tmp_path: Path) -> None:
+def test_un_import_se_range_comme_il_a_ete_prevu(
+    fiches: FichesSqlite, connexion: sqlite3.Connection, tmp_path: Path
+) -> None:
     connue = ajouter(fiches, EXEMPLE, replace(SACHA, telephone=""))
     noa, jour = Contact("Noa Modèle"), date(2027, 1, 12)
     nouvelle = replace(COMPLETE, domaines=("Énergie", "Mer"))
@@ -206,8 +208,10 @@ def test_un_import_se_range_comme_il_a_ete_prevu(fiches: FichesSqlite, tmp_path:
     rangees.append(fiches.lire(morvane.numero))
     assert [lue.fiche for lue in rangees] == [nouvelle, Fiche("Ateliers Morvane")]
     assert [(lue.importee_le, lue.a_completer) for lue in rangees] == [(jour, False), (jour, True)]
+    ecrites = connexion.total_changes
     encore = importer(fiches, lignes, jour)
     assert isinstance(encore, Plan)
+    assert connexion.total_changes == ecrites, "un second import n'écrit rien"
     assert (encore.nouvelles, {retenue.ajouts for retenue in encore.connues}) == ((), {()})
     journal = (tmp_path / "journal.txt").read_text(encoding="utf-8")
     assert journal.count("fichier importé") == 2

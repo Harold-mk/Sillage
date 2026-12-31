@@ -65,6 +65,10 @@ def test_une_adresse_mail_tient_lieu_de_nom() -> None:
             Refus("L’adresse mail n’est pas valable.", "mail"),
         ),
         (
+            Contact(mail="alix@example.com sacha"),
+            Refus("L’adresse mail n’est pas valable.", "mail"),
+        ),
+        (
             Contact("Alix Exemple", fonction="a" * 201),
             Refus("Ce texte est trop long : 200 caractères au plus.", "fonction"),
         ),

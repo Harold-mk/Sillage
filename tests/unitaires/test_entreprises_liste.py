@@ -208,3 +208,13 @@ def test_modifier_les_domaines(
     rangement = Rangement()
     assert modifier_domaines(rangement, gardes, nouveau) == rendu
     assert rangement.changements == ([rendu] if isinstance(rendu, Changements) else [])
+
+
+@pytest.mark.exemple("entreprises-33")
+def test_un_domaine_qui_sert_a_une_seule_fiche_reste() -> None:
+    class UneSeule(Rangement):
+        def domaines(self) -> list[Domaine]:
+            return [Domaine(1, "Mer", 1)]
+
+    refus = Refusee("« Mer » sert à 1 fiche : il ne se supprime pas.")
+    assert modifier_domaines(UneSeule(), {}, "") == refus

@@ -11,7 +11,7 @@ import webview
 
 from conftest import FauxWindows
 from sillage.entreprises.cas_usage.fiche import PC_REFUSE, ContactLu, FicheLue
-from sillage.entreprises.cas_usage.importation import Ecartee, Plan, Retenue
+from sillage.entreprises.cas_usage.importation import Ecartee, Plan, Rejet, Retenue
 from sillage.entreprises.interface import apercu
 from sillage.entreprises.interface.importation import Fichiers, PontDeLImport
 from sillage.entreprises.regles.fiche import Contact, Fiche
@@ -194,6 +194,9 @@ def test_mille_lignes_au_meme_nom_restent_lisibles() -> None:
     assert ligne["quoi"].startswith("Contacts : Contact 0, Contact 1, ")
     assert ligne["quoi"].endswith("Contact 19 et 80 autres")
     assert (len(ligne["plus"]), ligne["plus"][-1]) == (21, "1\u202f180 autres")
+    juste = replace(vue, remarques=vue.remarques[:21])
+    [groupe] = montrer(nouvelles=[juste])["groupes"]
+    assert groupe["lignes"][0]["plus"][-1] == "Remarque 20", "jamais « 1 autres »"
 
 
 @pytest.mark.exemple("entreprises-50")
@@ -224,6 +227,63 @@ def test_enregistrer_le_modele(panne: OSError | None, reponse: dict[str, str]) -
     assert pont.enregistrer_modele() == reponse
     assert pont.choisir_fichier() == pont.recommencer(), "renoncer à choisir ne change rien"
     assert pont.importer()["page"]["etape"] == "choix", "rien à importer sans aperçu"
+
+
+class Lecture:
+    """Une lecture dont le test décide la fin."""
+
+    octets = 10
+
+    def __init__(self, rendu: Tableau | None = None) -> None:
+        self.rendu: Tableau | Rejet | None = rendu
+        self.abandons = 0
+
+    def abandonner(self) -> None:
+        self.abandons += 1
+
+
+class Rangement:
+    """À la place de la base : le premier import ajoute tout, le suivant ne trouve rien."""
+
+    def __init__(self) -> None:
+        self.plans = [Plan((), (), (COMPLETE,)), Plan((), (INCHANGEE,), ())]
+
+    def __getattr__(self, geste: str) -> Any:  # noqa: ANN401
+        raise AssertionError(f"ce test n'a pas à appeler « {geste} »")
+
+    def parcourir(self, _: object) -> Plan:
+        return self.plans[0]
+
+    def importer(self, _: object) -> Plan:
+        return self.plans.pop(0)
+
+
+def pont_de(lecture: Lecture) -> PontDeLImport:
+    windows = FauxWindows()
+    windows.a_ouvrir = Path("a.csv")
+    interdit: Any = None
+    return PontDeLImport(Rangement(), Fichiers(lambda _: lecture, interdit), windows, lambda: JOUR)
+
+
+@pytest.mark.exigence("ENT-05")
+@pytest.mark.exemple("entreprises-41")
+def test_importer_deux_fois_de_suite_garde_le_resultat() -> None:
+    pont = pont_de(Lecture(Tableau((Ligne(2, COMPLETE.fiche.fiche, Contact()),))))
+    pont.choisir_fichier()
+    assert pont.suivre_lecture()["page"]["etape"] == "apercu"
+    fait = pont.importer()
+    assert fait["page"]["bloc"]["phrase"] == "1 entreprise importée"
+    assert pont.importer() == fait, "un second clic, parti trop tôt, ne cache pas le résultat"
+
+
+@pytest.mark.exigence("SEC-04")
+@pytest.mark.exemple("entreprises-55")
+def test_renoncer_arrete_la_lecture() -> None:
+    lecture = Lecture()
+    pont = pont_de(lecture)
+    assert pont.choisir_fichier()["page"]["etape"] == "lecture"
+    assert pont.recommencer()["page"]["etape"] == "choix"
+    assert lecture.abandons == 1
 
 
 class FenetreDeWindows:

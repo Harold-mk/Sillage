@@ -113,7 +113,8 @@ export function Importation({ page, recevoir, annoncer, voirLaListe, essayer, ..
                 id={rang === 0 ? "agir" : undefined}
                 type="button"
                 className={rang === 0 ? "bouton bouton-blanc" : "bouton bouton-discret"}
-                onClick={gestes[cle]}
+                // Après « Importer », un autre bouton prend sa place sous un double-clic.
+                onClick={(clic) => clic.detail < 2 && gestes[cle]()}
               >
                 {texte}
               </button>

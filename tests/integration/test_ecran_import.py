@@ -49,6 +49,26 @@ def test_un_refus_puis_un_bon_fichier(ouvrir: Ouvrir, essai: Essai, tmp_path: Pa
 
 
 @pytest.mark.exigence("ENT-05")
+@pytest.mark.exemple("entreprises-41")
+def test_un_double_clic_sur_importer_montre_le_resultat(ouvrir: Ouvrir, tmp_path: Path) -> None:
+    """« Voir mes entreprises » prend la place d'« Importer » : le second clic ne l'active pas."""
+    fenetre = ouvrir()
+    fenetre.cliquer("Importer un fichier")
+    lire(fenetre, ecrire(tmp_path, "a.csv", "Nom", "Société Exemple"))
+    fenetre.voir("1 ligne sur 1.")
+    cadre = "document.getElementById('agir').getBoundingClientRect()"
+    x, y = fenetre.lire(f"[{cadre}.x + 20, {cadre}.y + 20]", list)
+    for clic in (1, 2):
+        for genre in ("mousePressed", "mouseReleased"):
+            fenetre.outil(
+                "Input.dispatchMouseEvent", type=genre, x=x, y=y, button="left", clickCount=clic
+            )
+        fenetre.voir("1 entreprise importée")
+    fenetre.cliquer("Importer encore")  # la liste, si elle s'ouvrait, passerait avant
+    fenetre.voir("Choisis ton fichier.")
+
+
+@pytest.mark.exigence("ENT-05")
 @pytest.mark.exemple("entreprises-55")
 def test_echap_revient_d_un_pas(ouvrir: Ouvrir, tmp_path: Path) -> None:
     fenetre = ouvrir()
