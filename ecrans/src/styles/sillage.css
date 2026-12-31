@@ -223,6 +223,13 @@ main {
   fill: var(--accent);
   stroke: var(--accent);
 }
+.feuille {
+  transform-box: view-box;
+  transform-origin: 59.52% 63.41%;
+}
+.feuille.b {
+  transform: var(--feuille-levee);
+}
 .mer {
   position: absolute;
   z-index: -1;
@@ -586,6 +593,9 @@ main {
 .page .discret:hover {
   background: var(--doux-survol);
 }
+.page .fin > .discret:hover {
+  color: var(--encre);
+}
 .tableau {
   margin-top: var(--espace-12);
   padding: var(--marge-tableau);
@@ -940,6 +950,139 @@ label.champ:focus-within {
   color: var(--bloc-gris);
 }
 
+/* la liste vide et l'import */
+.commencer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-44) var(--ecart-colonnes);
+}
+.commencer > * {
+  flex: 1 1 var(--largeur-debut);
+}
+.commencer > section + section {
+  flex-grow: 1.4;
+  padding-top: var(--haut-une-par-une);
+}
+.page .explication {
+  margin-top: var(--espace-8);
+  color: var(--gris);
+  line-height: 1.5;
+}
+.page .infos + .explication {
+  margin-top: var(--espace-24);
+}
+.page .commencer .explication {
+  max-width: var(--largeur-phrase);
+}
+.page .commencer .souligne {
+  margin-top: var(--arrondi-case);
+}
+.depot {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--ecart-depot);
+  min-height: var(--hauteur-depot);
+  padding: var(--marge-depot);
+  border: 2px dashed var(--bord);
+  border-radius: var(--arrondi-carte);
+  background: var(--champ);
+}
+.depot.survole {
+  border-color: var(--encre);
+  background: var(--survol);
+}
+.depot > .phrase {
+  font-size: var(--texte-bloc);
+  font-weight: 300;
+  line-height: 1.2;
+}
+.page .depot > .bouton {
+  height: var(--hauteur-outil);
+  padding: 0 var(--arrondi-panneau);
+}
+.page .depot > .alerte {
+  overflow-wrap: anywhere;
+}
+.ligne {
+  box-sizing: border-box;
+  min-height: var(--hauteur-champ);
+  padding: var(--marge-ligne);
+  border-radius: var(--arrondi-carte);
+  background: var(--panneau);
+}
+.ligne.pale {
+  background: var(--champ);
+}
+.patience {
+  display: grid;
+  gap: var(--ecart-champs);
+  margin-top: var(--espace-24);
+}
+.apercu {
+  display: grid;
+  grid-template-columns: var(--colonnes-apercu);
+  gap: var(--ecart-groupes) var(--espace-16);
+}
+.apercu :is(section, ul, li) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.page .apercu > section {
+  margin: 0;
+}
+.apercu ul {
+  row-gap: var(--ecart-champs);
+}
+.apercu li {
+  align-items: center;
+}
+.titre-groupe {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  gap: var(--espace-8);
+  margin-bottom: var(--espace-12);
+}
+.ligne > span {
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ligne > .nom {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-12);
+  font-size: var(--texte-ligne);
+  line-height: 1.2;
+}
+.nom.ecartee::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: var(--hauteur-barre);
+  border-radius: 2px;
+  background: var(--accent);
+}
+.plus {
+  display: block;
+  color: var(--encre);
+}
+.ligne > .gris:last-child {
+  text-align: right;
+  overflow-wrap: normal;
+}
+.apercu .pied {
+  grid-column: 1 / -1;
+  padding: var(--marge-pages);
+}
+.apercu .pied::before {
+  content: none;
+}
+
 /* le menu qui s'ouvre sous un champ ou un bouton */
 .deroule {
   position: relative;
@@ -1059,6 +1202,15 @@ label.champ:focus-within {
     animation-duration: 60s;
     animation-direction: normal;
   }
+  .feuille {
+    animation: tombe 8s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+  }
+  .feuille.b {
+    animation-delay: -4s;
+  }
+  .patience > .ligne {
+    animation: attend 1.4s ease-in-out infinite;
+  }
   .nuage {
     animation: derive 24s ease-in-out infinite alternate;
   }
@@ -1118,6 +1270,33 @@ label.champ:focus-within {
 @keyframes vogue {
   to {
     transform: translateX(var(--periode-mer));
+  }
+}
+@keyframes tombe {
+  0% {
+    opacity: 0;
+    transform: var(--feuille-arrive);
+  }
+  12% {
+    opacity: 1;
+  }
+  30% {
+    transform: var(--feuille-penche);
+  }
+  52%,
+  64% {
+    opacity: 1;
+    transform: var(--feuille-posee);
+  }
+  74%,
+  100% {
+    opacity: 1;
+    transform: var(--feuille-rangee);
+  }
+}
+@keyframes attend {
+  50% {
+    opacity: 0.45;
   }
 }
 @keyframes derive {

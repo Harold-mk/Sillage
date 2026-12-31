@@ -39,6 +39,11 @@
   --ecart-section: 46px;
   --marge-texte-long: 18px 24px;
   --marge-notes: 16px 20px;
+  --marge-depot: 30px 34px;
+  --ecart-depot: 18px;
+  --marge-ligne: 8px 20px 8px 24px;
+  --marge-pages: 10px 0 0 24px;
+  --haut-une-par-une: 26px;
 
   --arrondi-panneau: 28px;
   --arrondi-carte: 20px;
@@ -66,6 +71,12 @@
   --largeur-recherche: 330px;
   --colonnes-liste: minmax(220px, 1.4fr) minmax(170px, 1.2fr) minmax(170px, 1.2fr) 112px;
   --colonnes-filtres: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.75fr) minmax(0, 1.15fr);
+  --hauteur-depot: 236px;
+  --hauteur-barre: 18px;
+  --ecart-groupes: 34px;
+  --colonnes-apercu: minmax(170px, 1fr) minmax(210px, 1.54fr) minmax(82px, max-content);
+  --largeur-debut: 420px;
+  --largeur-phrase: 52ch;
   --largeur-menu-choix: 262px;
   --largeur-menu-large: 340px;
   --hauteur-menu: 352px;
@@ -82,6 +93,11 @@
   --fondu-dessin: linear-gradient(#000 89%, transparent 96%) no-clip;
   --fondu-mer: linear-gradient(90deg, transparent 4%, #000 62%);
   --monte-ville: 110px;
+  --feuille-levee: translate(26px, -34px) rotate(9deg);
+  --feuille-arrive: translate(20px, -62px) rotate(8deg);
+  --feuille-penche: translate(-9px, -34px) rotate(-6deg);
+  --feuille-posee: translateY(26px);
+  --feuille-rangee: translateY(96px);
 
   --duree-reponse: 0.2s;
   --duree-ouverture: 0.22s;

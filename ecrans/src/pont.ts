@@ -13,7 +13,7 @@ export type PageListe = {
   details: { type: string; domaine: string; contact: string; a_completer: boolean }[];
   pages: Pages | null;
   filtres: {
-    cle: Groupe;
+    cle: Critere;
     titre: string;
     options: { valeur: string | number; texte: string; choisie: boolean }[];
   }[];
@@ -40,8 +40,8 @@ export type Pages = {
   numeros: (number | null)[];
 };
 
-type Groupe = "tailles" | "types" | "domaines" | "sources";
-export type Filtre = { cle: Groupe | "a_completer"; valeur: string | number };
+type Critere = "tailles" | "types" | "domaines" | "sources";
+export type Filtre = { cle: Critere | "a_completer"; valeur: string | number };
 export type Criteres = {
   recherche: string;
   tailles: string[];
@@ -118,7 +118,39 @@ export type PageFiche = {
 
 export type PageSupprimee = { genre: "supprimee"; titre: string; suite: string; sous: string };
 
-export type Page = PageListe | PageErreur | PageSaisie | PageFiche | PageSupprimee;
+export type GesteDImport = "modele" | "importer" | "changer" | "voir";
+export type PageImport = {
+  genre: "import";
+  etape: "choix" | "lecture" | "apercu" | "fait";
+  titre: string;
+  suite: string;
+  sous: string;
+  refus: string;
+  attente?: { phrase: string; texte: string }; // pendant la lecture seulement
+  bloc: {
+    haut: string;
+    phrase: string;
+    texte: string;
+    boutons: { cle: GesteDImport; texte: string }[];
+  };
+  groupes: Groupe[];
+};
+export type Groupe = {
+  cle: "ecartees" | "connues" | "nouvelles";
+  titre: string;
+  nombre: string;
+  lignes: {
+    nom: string;
+    quoi: string;
+    plus: string[];
+    ligne: string; // « Ligne 8 », celle qu'Excel affiche
+    etat: "ecartee" | "prete" | "faite";
+    rien: boolean; // déjà connue, et rien ne change
+  }[];
+  pages: Pages | null;
+};
+
+export type Page = PageListe | PageErreur | PageSaisie | PageFiche | PageSupprimee | PageImport;
 
 export type Refus = { message: string; champ?: string };
 export type Connue = { connue: string | null; archivee?: true };
@@ -128,6 +160,7 @@ export type EnregistrementSimple<Rendue> =
 export type Enregistrement<Rendue> = EnregistrementSimple<Rendue> | ({ etat: "connue" } & Connue);
 
 type Numero = { numero: number };
+type Import = { envoi: object; reponse: { page: PageImport } };
 
 type Messages = {
   ouvrir: { envoi: object; reponse: { theme: Theme; page: PageListe | PageErreur } };
@@ -167,12 +200,24 @@ type Messages = {
   modifier_contact: { envoi: Numero & Contact; reponse: EnregistrementSimple<PageFiche> };
   supprimer_contact: { envoi: Numero; reponse: EnregistrementSimple<PageFiche> };
   copier_adresse: { envoi: Numero & { contact: number }; reponse: object };
+  ouvrir_import: Import;
+  choisir_fichier: Import;
+  lire_fichier_depose: Import;
+  suivre_lecture: Import;
+  abandonner_import: Import;
+  importer: Import;
+  tourner_apercu: { envoi: Record<Groupe["cle"], number>; reponse: { page: PageImport } };
+  enregistrer_modele: {
+    envoi: object;
+    reponse: Refusee | { etat: "enregistree"; note: string } | { etat: "annulee" };
+  };
   ouvrir_site: { envoi: Numero & { champ: string }; reponse: { ouverte: boolean } };
 };
 
 declare global {
   interface Window {
     pywebview?: { api?: { demander?: (message: object) => Promise<unknown> } };
+    chrome?: { webview?: { postMessageWithAdditionalObjects: (mot: string, f: FileList) => void } };
   }
 }
 
@@ -195,4 +240,9 @@ export function demander<Action extends keyof Messages>(
     .then(() => window.pywebview?.api?.demander?.({ action, ...envoi }));
   derniere = reponse;
   return reponse as Promise<Messages[Action]["reponse"]>;
+}
+
+/** Un fichier lâché sur la page : elle ne connaît que son nom, Python reçoit son chemin. */
+export function confier(fichiers: FileList) {
+  window.chrome?.webview?.postMessageWithAdditionalObjects("FilesDropped", fichiers);
 }
