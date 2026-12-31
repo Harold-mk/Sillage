@@ -199,6 +199,13 @@ class Fenetre:
         assert self._processus.wait(timeout=20) == 0
         self.ranger()
 
+    def fin_seule(self) -> tuple[int, str]:
+        """Attend que la fenêtre se ferme d'elle-même : son code, et le message de Windows."""
+        message = " ".join(str(self._recevoir()).split())
+        assert self._processus.stdin is not None
+        self._processus.stdin.close()
+        return self._processus.wait(timeout=20), message
+
     def ranger(self) -> None:
         self._garde.cancel()
         self._processus.kill()

@@ -42,6 +42,13 @@ class WindowsDuTest(Windows):
         super().ouvrir_dossier(dossier)
 
 
+class WebView2(Protocol):
+    """Le composant d'affichage de Microsoft."""
+
+    CoreWebView2: Any
+    CreationProperties: Any
+
+
 class Tache(Protocol):
     """Une tâche de WebView2, une fois finie."""
 
@@ -98,27 +105,30 @@ def outil(fenetre: webview.Window, methode: str, reglages: dict[str, object]) ->
     return recu[0] if recu else "sans réponse"
 
 
-def reglages(fenetre: webview.Window) -> object:
-    """Ce que la fenêtre ouverte laisse vraiment faire à sa page."""
+def lire_webview2(fenetre: webview.Window, lire: Callable[[Any], object]) -> object:
+    """WebView2 ne répond qu'au fil de la fenêtre."""
     systeme = importlib.import_module("System")
     vue = vars(fenetre)["native"].browser.webview
     lus: list[object] = []
-
-    def lire() -> None:
-        coeur = vue.CoreWebView2
-        lus.append(
-            {
-                "adresses contrôlées par Microsoft": bool(
-                    coeur.Settings.IsReputationCheckingRequired
-                ),
-                "navigation gardée sur le disque": not coeur.Profile.IsInPrivateModeEnabled,
-                "fichiers du PC lisibles": "allow-file-access"
-                in str(vue.CreationProperties.AdditionalBrowserArguments),
-            }
-        )
-
-    vue.Invoke(systeme.Action(lire))
+    vue.Invoke(systeme.Action(lambda: lus.append(lire(vue))))
     return lus[0]
+
+
+def reglages(vue: WebView2) -> object:
+    """Ce que la fenêtre ouverte laisse vraiment faire à sa page."""
+    coeur = vue.CoreWebView2
+    demarrage = str(vue.CreationProperties.AdditionalBrowserArguments)
+    return {
+        "adresses contrôlées par Microsoft": bool(coeur.Settings.IsReputationCheckingRequired),
+        "navigation gardée sur le disque": not coeur.Profile.IsInPrivateModeEnabled,
+        "fichiers du PC lisibles": "allow-file-access" in demarrage,
+    }
+
+
+def programmes(vue: WebView2) -> object:
+    """Le numéro de chaque programme que WebView2 a lancé pour cette fenêtre."""
+    lances = vue.CoreWebView2.Environment.GetProcessInfos()
+    return {str(lance.Kind): int(lance.ProcessId) for lance in lances}
 
 
 def piloter(fenetre: webview.Window) -> None:
@@ -139,7 +149,8 @@ def piloter(fenetre: webview.Window) -> None:
     ordres: dict[str, Callable[..., object]] = {
         "js": lire,
         "outil": commander,
-        "réglages": lambda: reglages(fenetre),
+        "réglages": lambda: lire_webview2(fenetre, reglages),
+        "programmes": lambda: lire_webview2(fenetre, programmes),
         "réduire": fenetre.minimize,
         "réduite": lambda: int(vars(fenetre)["native"].WindowState.value__) == 1,
         "rétrécir": retrecir,

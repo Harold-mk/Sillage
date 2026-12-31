@@ -1,5 +1,7 @@
-"""Les 21 exemples de la spec du Socle, dans le même ordre."""
+"""Les 22 exemples de la spec du Socle, dans le même ordre."""
 
+import os
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -109,6 +111,26 @@ def test_l_alerte_propose_c_en_est_une_autre(ouvrir: Ouvrir, essai: Essai) -> No
     fenetre.voir("Le nom suffit")
     fenetre.cliquer("Enregistrer")
     fenetre.voir("2 entreprises.")
+
+
+@pytest.mark.exemple("socle-08")
+def test_l_alerte_revient_si_le_nom_change(ouvrir: Ouvrir, essai: Essai) -> None:
+    for nom in (EXEMPLE, MORVANE):
+        essai.enregistrer(nom)
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.taper(EXEMPLE)
+    fenetre.voir("Déjà dans ta liste Société Exemple")
+    fenetre.cliquer("C’en est une autre")
+    fenetre.voir("Le nom suffit")
+    fenetre.ordre("js", "document.querySelector('input').select()")
+    fenetre.taper("ateliers morvane SAS")
+    fenetre.touche("Enter")
+    fenetre.voir("Déjà dans ta liste Ateliers Morvane")
+    fenetre.fermer()
+    assert essai.noms() == [MORVANE, EXEMPLE]
 
 
 @pytest.mark.exemple("socle-09")
@@ -254,6 +276,9 @@ PAS_OUVERT = (
     "Sillage n’a pas pu s’ouvrir : problème imprévu. Tes données n’ont pas été modifiées. "
     "Rouvre-le. Si cela recommence, ne supprime rien dans son dossier."
 )
+AFFICHAGE_ARRETE = (
+    "L’affichage de Sillage s’est arrêté. Ce que tu avais enregistré est gardé. Rouvre Sillage."
+)
 
 
 def renommer(fichier: Path, table: str, nouveau: str) -> None:
@@ -347,3 +372,21 @@ def test_sillage_ne_peut_pas_s_ouvrir(essai: Essai, table: str) -> None:
     assert essai.fichier.read_bytes() == avant
     journal = (essai.dossier / "journal.txt").read_text(encoding="utf-8")
     assert journal.splitlines()[-1].endswith("erreur imprévue, OperationalError")
+
+
+@pytest.mark.exemple("socle-22")
+@pytest.mark.parametrize("programme", ["Browser", "Renderer"], ids=["tout WebView2", "la page"])
+def test_l_affichage_s_arrete(ouvrir: Ouvrir, essai: Essai, programme: str) -> None:
+    fenetre = ouvrir()
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.taper(MORVANE)
+    fenetre.touche("Enter")
+    fenetre.voir("1 entreprise.")
+    numeros = fenetre.ordre("programmes")
+    assert isinstance(numeros, dict)
+    os.kill(numeros[programme], signal.SIGTERM)
+    assert fenetre.fin_seule() == (1, f"Sillage {AFFICHAGE_ARRETE}")
+    assert essai.noms() == [MORVANE]
+    journal = (essai.dossier / "journal.txt").read_text(encoding="utf-8")
+    assert "erreur imprévue, AffichageArreteError" in journal
