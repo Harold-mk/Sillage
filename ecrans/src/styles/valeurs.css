@@ -28,7 +28,9 @@
   --retrait-bouton: 22px;
   --ecart-champs: 7px;
   --ecart-pile: 40px;
+  --ecart-section: 46px;
   --marge-texte-long: 18px 24px;
+  --marge-notes: 16px 20px;
 
   --arrondi-panneau: 28px;
   --arrondi-carte: 20px;
@@ -47,6 +49,7 @@
   --largeur-saisie: 540px;
   --largeur-carte: 300px;
   --largeur-titre: 17.5em;
+  --largeur-lecture: 62ch;
   --largeur-libelle: 148px;
   --largeur-menu-choix: 262px;
   --largeur-menu-large: 340px;
@@ -72,7 +75,9 @@
   --courbe-rebond: cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
-.page {
+/* Sur la racine : la barre de défilement suit le thème, elle aussi. */
+:root {
+  color-scheme: light;
   --encre: #1c1d1a;
   --gris: #5b5d57;
   --gris-titre: #62645e;
@@ -87,10 +92,12 @@
   --sur-plein: #ffffff;
   --trait: rgba(28, 29, 26, 0.1);
   --accent: #2f55d4;
+  --bord: #84867f;
   --bloc: #262723;
   --bloc-survol: #464741;
   --bloc-gris: #c9cbc4;
   --bloc-bord: #85867f;
+  --bloc-trait: #4a4b45;
   --sur-bloc: #ffffff;
   --accent-bloc: #8aa4ff;
   --menu: #2f302b;
@@ -105,7 +112,7 @@
   --ombre-menu: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 18px 40px rgba(38, 39, 35, 0.34);
 }
 
-.page[data-theme="sombre"] {
+:root:has(.page[data-theme="sombre"]) {
   color-scheme: dark;
   --encre: #f1f1ed;
   --gris: #b0b2aa;
@@ -121,9 +128,11 @@
   --sur-plein: #1c1d1a;
   --trait: rgba(255, 255, 255, 0.12);
   --accent: #86a0ff;
+  --bord: #7d7f77;
   --bloc: #31332d;
   --bloc-survol: #50524a;
   --bloc-bord: #8d8f87;
+  --bloc-trait: #55574f;
   --menu: #3c3e37;
   --dessin-trait: #8c8e86;
   --dessin-fin: #5e6058;
