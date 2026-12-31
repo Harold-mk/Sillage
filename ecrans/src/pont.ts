@@ -7,9 +7,24 @@ export type PageListe = {
   titre: string;
   suite: string;
   sous: string;
+  vide: boolean;
   noms: string[];
   numeros: number[]; // dans le même ordre : deux entreprises peuvent porter le même nom
+  details: { type: string; domaine: string; contact: string; a_completer: boolean }[];
+  pages: Pages | null;
+  archivees: {
+    titre: string;
+    fiches: { numero: number; nom: string; type: string; domaine: string; le: string }[];
+  } | null;
   criteres: Criteres; // ce qu'il faut redemander pour revoir la même liste
+};
+
+/** Le bas d'un tableau. Un trou dans les numéros s'affiche « … ». */
+export type Pages = {
+  ici: string;
+  courante: number;
+  derniere: number;
+  numeros: (number | null)[];
 };
 
 export type Criteres = {

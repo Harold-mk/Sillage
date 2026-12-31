@@ -19,12 +19,16 @@
   --ecart-menu: clamp(20px, 2.6vw, 44px);
   --ecart-colonnes: clamp(36px, 4.6vw, 76px);
   --haut-titre: 124px;
-  --haut-retour: 72px;
+  --sous-recherche: 76px;
   --sous-retour: 28px;
   --haut-corps: 64px;
   --marge-bloc: 26px 28px 28px;
   --marge-tableau: 8px 10px 10px;
   --retrait-rangee: 20px;
+  --ecart-rangee: clamp(12px, 1.6vw, 24px);
+  --marge-pied: 14px 6px 4px 20px;
+  --marge-rien: 54px 24px;
+  --retrait-archivees: 30px;
   --retrait-bouton: 22px;
   --ecart-champs: 7px;
   --ecart-pile: 40px;
@@ -41,7 +45,8 @@
   --hauteur-courante: 44px;
   --hauteur-outil: 52px;
   --hauteur-champ: 54px;
-  --hauteur-rangee: 66px;
+  --hauteur-rangee: 67px;
+  --hauteur-dix: 718px;
   --hauteur-degrade: 900px;
   --hauteur-page: max(100vh, 640px);
   --largeur-menu: 56px;
@@ -51,6 +56,8 @@
   --largeur-titre: 17.5em;
   --largeur-lecture: 62ch;
   --largeur-libelle: 148px;
+  --largeur-recherche: 330px;
+  --colonnes-liste: minmax(220px, 1.4fr) minmax(170px, 1.2fr) minmax(170px, 1.2fr) 112px;
   --largeur-menu-choix: 262px;
   --largeur-menu-large: 340px;
   --hauteur-menu: 352px;
@@ -87,6 +94,8 @@
   --panneau: rgba(255, 255, 255, 0.6);
   --champ: rgba(255, 255, 255, 0.5);
   --survol: rgba(255, 255, 255, 0.85);
+  --doux: rgba(28, 29, 26, 0.06);
+  --doux-survol: rgba(28, 29, 26, 0.1);
   --plein: #1c1d1a;
   --plein-survol: #393a35;
   --sur-plein: #ffffff;
@@ -123,6 +132,8 @@
   --panneau: rgba(255, 255, 255, 0.06);
   --champ: rgba(255, 255, 255, 0.07);
   --survol: rgba(255, 255, 255, 0.11);
+  --doux: rgba(255, 255, 255, 0.085);
+  --doux-survol: rgba(255, 255, 255, 0.14);
   --plein: #f1f1ed;
   --plein-survol: #ffffff;
   --sur-plein: #1c1d1a;

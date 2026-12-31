@@ -1,6 +1,8 @@
 /** Les petits signes posés dans un bouton. Le mot à côté dit toujours la même chose. */
 const TRACES = {
   retour: { large: 14, haut: 12, trait: "M13 6H1.5M6 1.5 1.5 6 6 10.5" },
+  suite: { large: 14, haut: 12, trait: "M1 6h11.5M8 1.5 12.5 6 8 10.5" },
+  ouvrir: { large: 8, haut: 14, trait: "m1 1 6 6-6 6" },
   bas: { large: 12, haut: 8, trait: "m1.5 1.5 4.5 4.5 4.5-4.5" },
   haut: { large: 12, haut: 8, trait: "M1.5 6 6 1.5 10.5 6" },
   coche: { large: 12, haut: 10, trait: "m1.5 5.3 3 3 6-6.8" },
