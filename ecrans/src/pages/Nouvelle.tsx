@@ -1,12 +1,17 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Bloc } from "../composants/Bloc";
 import { EnTete } from "../composants/EnTete";
 import { Immeuble } from "../dessins/Immeuble";
 import { demander, type PageListe } from "../pont";
 
-type Props = { revenir: () => void; terminer: (liste: PageListe, note: string) => void };
+type Props = {
+  revenir: () => void;
+  terminer: (liste: PageListe, note: string) => void;
+  essayer: (geste: () => Promise<void>) => Promise<void>;
+  avis: ReactNode;
+};
 
-export function Nouvelle({ revenir, terminer }: Props) {
+export function Nouvelle({ revenir, terminer, essayer, avis }: Props) {
   const champ = useRef<HTMLInputElement>(null);
   const enCours = useRef(false);
   const [nom, setNom] = useState("");
@@ -22,7 +27,11 @@ export function Nouvelle({ revenir, terminer }: Props) {
   }, [revenir]);
   useEffect(() => {
     let perime = false; // une réponse en retard ne parle plus du nom affiché
-    demander("verifier_nom", { nom }).then((reponse) => perime || setConnue(reponse.connue));
+    // Un échec ne dit rien ici : Sillage refait la recherche à l'enregistrement.
+    demander("verifier_nom", { nom })
+      .then((reponse) => reponse.connue)
+      .catch(() => null)
+      .then((trouvee) => perime || setConnue(trouvee));
     return () => {
       perime = true;
     };
@@ -32,12 +41,13 @@ export function Nouvelle({ revenir, terminer }: Props) {
     envoi.preventDefault();
     if (enCours.current) return;
     enCours.current = true;
-    const reponse = await demander("enregistrer", { nom, autre }).finally(() => {
-      enCours.current = false;
+    await essayer(async () => {
+      const reponse = await demander("enregistrer", { nom, autre });
+      if (reponse.etat === "enregistree") terminer(reponse.page, reponse.note);
+      else if (reponse.etat === "connue") setConnue(reponse.connue);
+      else setRefus(reponse.message);
     });
-    if (reponse.etat === "enregistree") terminer(reponse.page, reponse.note);
-    else if (reponse.etat === "connue") setConnue(reponse.connue);
-    else setRefus(reponse.message);
+    enCours.current = false;
   };
   const ecrire = (texte: string) => {
     setNom(texte);
@@ -91,6 +101,7 @@ export function Nouvelle({ revenir, terminer }: Props) {
           </Bloc>
         )}
       </form>
+      {avis}
     </main>
   );
 }

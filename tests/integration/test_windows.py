@@ -2,9 +2,11 @@
 
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from sillage.socle import windows
 from sillage.socle.windows import SignalDeRetour, Windows
 
 
@@ -30,3 +32,18 @@ def test_le_second_lancement_previent_le_premier(tmp_path: Path) -> None:
     assert prevenu.wait(5)
     ailleurs = SignalDeRetour(tmp_path / "autres donnees")
     assert not ailleurs.deja_ouvert
+
+
+@pytest.mark.exemple("socle-19")
+@pytest.mark.parametrize(("code", "ouvert"), [(2, False), (32, False), (33, True)])
+def test_un_dossier_qui_ne_s_ouvre_pas_est_une_erreur(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, code: int, ouvert: bool
+) -> None:
+    """Windows ne lève rien : il rend 32 ou moins."""
+    faux = SimpleNamespace(ShellExecuteW=lambda *_: code)
+    monkeypatch.setattr(windows, "explorateur", faux)
+    if ouvert:
+        Windows().ouvrir_dossier(tmp_path)
+    else:
+        with pytest.raises(OSError, match="dossier"):
+            Windows().ouvrir_dossier(tmp_path)

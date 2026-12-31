@@ -20,6 +20,7 @@ SANS_LIMITE = 0xFFFFFFFF
 TOUS_LES_PROGRAMMES = 0xFFFFFFFF
 FENETRE_NORMALE = 1
 RENDRE_SA_TAILLE = 9
+ECHEC_AU_PLUS = 32  # ShellExecuteW ne lève rien : il rend 32 ou moins
 
 noyau = ctypes.WinDLL("kernel32", use_last_error=True)
 noyau.CreateEventW.argtypes = [
@@ -37,6 +38,7 @@ bureau.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 bureau.SetForegroundWindow.argtypes = [wintypes.HWND]
 bureau.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
 explorateur = ctypes.WinDLL("shell32")
+explorateur.ShellExecuteW.restype = ctypes.c_ssize_t
 
 
 class Windows:
@@ -54,7 +56,11 @@ class Windows:
         bureau.MessageBoxW(None, texte, titre, 0)
 
     def ouvrir_dossier(self, dossier: Path) -> None:
-        explorateur.ShellExecuteW(None, "explore", str(dossier), None, None, FENETRE_NORMALE)
+        rendu = explorateur.ShellExecuteW(
+            None, "explore", str(dossier), None, None, FENETRE_NORMALE
+        )
+        if rendu <= ECHEC_AU_PLUS:
+            raise OSError(f"Windows n'ouvre pas le dossier : code {rendu}")
 
 
 class SignalDeRetour:

@@ -14,13 +14,14 @@ class Apparence:
 
     def changer(self) -> dict[str, str]:
         """Passe à l'autre thème. Si le PC refuse de le garder, il change quand même."""
-        self.theme = "clair" if self.theme == "sombre" else "sombre"
+        suivant = "clair" if self.theme == "sombre" else "sombre"
         try:
-            self._garder()
+            self._garder(suivant)
         except sqlite3.OperationalError as erreur:
             if not ecriture_refusee(erreur):
                 raise
             self._journal.noter(Fait.ECRITURE_REFUSEE, erreur=erreur)
+        self.theme = suivant  # après une erreur imprévue, le thème reste celui de l'écran
         return {"theme": self.theme}
 
     def _choisi(self) -> str | None:
@@ -29,10 +30,10 @@ class Apparence:
         ligne = self._base.execute("SELECT valeur FROM reglage WHERE cle = 'theme'").fetchone()
         return ligne[0] if ligne else None
 
-    def _garder(self) -> None:
+    def _garder(self, theme: str) -> None:
         if self._base is not None:
             self._base.execute(
                 "INSERT INTO reglage (cle, valeur) VALUES ('theme', ?)"
                 " ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur",
-                (self.theme,),
+                (theme,),
             )

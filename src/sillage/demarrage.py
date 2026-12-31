@@ -23,6 +23,15 @@ SANS_WEBVIEW2 = (
     "Installe-le depuis cette adresse, puis rouvre Sillage :\n"
     "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 )
+CREATION_REFUSEE = (
+    "Sillage n’a pas pu créer ton fichier de données : ton PC refuse l’écriture.\n\n"
+    "Vérifie l’espace libre, puis rouvre Sillage."
+)
+PAS_OUVERT = (
+    "Sillage n’a pas pu s’ouvrir : problème imprévu.\n"
+    "Tes données n’ont pas été modifiées.\n\n"
+    "Rouvre-le. Si cela recommence, ne supprime rien dans son dossier."
+)
 ILLISIBLES = {
     "genre": "erreur",
     "titre": "Sillage ne peut pas lire tes données.",
@@ -41,6 +50,10 @@ PLUS_RECENTES = {
     "texte": "Celle-ci est trop ancienne pour lire tes données sans risque.",
     "bouton": None,
 }
+
+
+class OuvertureImpossibleError(Exception):
+    """Sillage s'arrête avant sa fenêtre. Son texte est le message que Windows affiche."""
 
 
 @dataclass(frozen=True)
@@ -62,7 +75,26 @@ def preparer(dossier: Path, windows: Windows) -> Sillage:
     """Ouvre les données. Si elles se refusent, il ne reste que l'écran qui l'explique."""
     dossier.mkdir(parents=True, exist_ok=True)
     journal = Journal(dossier / "journal.txt")
-    connexion, refus = _ouvrir_la_base(dossier / "sillage.db", journal)
+    connexion: sqlite3.Connection | None = None
+    try:
+        connexion, refus = _ouvrir_la_base(dossier / "sillage.db", journal)
+        return _assembler(dossier, windows, connexion, refus, journal)
+    except Exception as erreur:
+        journal.noter(Fait.ERREUR_IMPREVUE, erreur=erreur)
+        if connexion is not None:
+            connexion.close()
+        journal.close()
+        raise
+
+
+def _assembler(
+    dossier: Path,
+    windows: Windows,
+    connexion: sqlite3.Connection | None,
+    refus: dict[str, Any],
+    journal: Journal,
+) -> Sillage:
+    """Branche les modules sur le pont."""
     apparence = Apparence(connexion, windows.en_sombre(), journal)
 
     def ouvrir_dossier() -> dict[str, Any]:
@@ -81,6 +113,7 @@ def preparer(dossier: Path, windows: Windows) -> Sillage:
         page = interface.page(entreprises) if entreprises else refus
         return {"theme": apparence.theme, "page": page}
 
+    ouvrir()  # une liste illisible se découvre ici, et non devant une fenêtre vide
     actions["ouvrir"] = Action(ouvrir, {})
     return Sillage(Pont(actions, journal), apparence, connexion, journal)
 
@@ -121,12 +154,28 @@ def principal(
         quand_ouverte(ouverte)
 
     se_presenter()
-    sillage = preparer(dossier, windows)
+    try:
+        _montrer(dossier, windows, au_depart)
+    except OuvertureImpossibleError as impossible:
+        windows.dire("Sillage", str(impossible))
+        return 1
+    return 0
+
+
+def _montrer(dossier: Path, windows: Windows, au_depart: Callable[[webview.Window], None]) -> None:
+    """Prépare Sillage, puis tient sa fenêtre jusqu'à sa fermeture."""
+    try:
+        sillage = preparer(dossier, windows)
+    except Exception as erreur:
+        refusee = base.creation_refusee(dossier / "sillage.db", erreur)
+        raise OuvertureImpossibleError(CREATION_REFUSEE if refusee else PAS_OUVERT) from erreur
     try:
         fenetre.ouvrir(sillage.pont, sillage.apparence.theme, dossier, au_depart)
+    except Exception as erreur:
+        sillage.journal.noter(Fait.ERREUR_IMPREVUE, erreur=erreur)
+        raise OuvertureImpossibleError(PAS_OUVERT) from erreur
     finally:
         sillage.fermer()
-    return 0
 
 
 if __name__ == "__main__":

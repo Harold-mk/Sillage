@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import { Bloc } from "../composants/Bloc";
 import { EnTete } from "../composants/EnTete";
 import { Ville } from "../dessins/Ville";
 import type { PageListe } from "../pont";
 
-type Props = { page: PageListe; ajouter: () => void; note: string; fermerLaNote: () => void };
+type Props = { page: PageListe; ajouter: () => void; avis: ReactNode };
 
-export function Liste({ page, ajouter, note, fermerLaNote }: Props) {
+export function Liste({ page, ajouter, avis }: Props) {
   return (
     <main>
       <EnTete titre={page.titre} suite={page.suite} sous={page.sous} dessin={<Ville />} />
@@ -24,14 +25,7 @@ export function Liste({ page, ajouter, note, fermerLaNote }: Props) {
           </Bloc>
         )}
       </div>
-      {note && (
-        <div className="avis" role="status">
-          <span>{note}</span>
-          <button type="button" className="bouton bouton-discret" onClick={fermerLaNote}>
-            Fermer
-          </button>
-        </div>
-      )}
+      {avis}
     </main>
   );
 }

@@ -44,6 +44,14 @@ def ecriture_refusee(erreur: sqlite3.OperationalError) -> bool:
     return erreur.sqlite_errorcode & 0xFF in REFUS_D_ECRIRE  # le code principal de SQLite
 
 
+def creation_refusee(fichier: Path, erreur: Exception) -> bool:
+    """Vrai si le PC a refusé de créer les données : le fichier n'a jamais reçu son nom."""
+    if fichier.exists():
+        return False
+    refus_de_sqlite = isinstance(erreur, sqlite3.OperationalError) and ecriture_refusee(erreur)
+    return refus_de_sqlite or isinstance(erreur, OSError)
+
+
 def _connecter(fichier: Path) -> sqlite3.Connection:
     """La fenêtre répond depuis plusieurs fils : le pont les fait passer un par un."""
     return sqlite3.connect(fichier, autocommit=True, check_same_thread=False)
