@@ -53,3 +53,16 @@ def test_un_ecran_absent_se_dit(essai: Essai, monkeypatch: pytest.MonkeyPatch) -
     assert "problème imprévu" in essai.windows.messages[0]
     journal = (essai.dossier / "journal.txt").read_text(encoding="utf-8")
     assert journal.splitlines()[-1].endswith("erreur imprévue, FileNotFoundError")
+
+
+@pytest.mark.exemple("socle-21")
+def test_des_donnees_deja_la_ne_sont_pas_a_creer(essai: Essai) -> None:
+    essai.enregistrer("Société Exemple")
+    essai.fermer()
+    avant = essai.fichier.read_bytes()
+    journal = essai.dossier / "journal.txt"
+    journal.unlink()
+    journal.mkdir()  # le PC refuse alors d'ouvrir le journal
+    assert demarrage.principal([str(essai.dossier)], essai.windows) == 1
+    assert "problème imprévu" in essai.windows.messages[0]
+    assert essai.fichier.read_bytes() == avant
