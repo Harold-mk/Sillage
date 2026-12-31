@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Protocol
 
+from sillage.commun.noms import nom_de_recherche, sans_accent
 from sillage.entreprises import regles
 
 PC_REFUSE = "Pas enregistré : ton PC refuse l’écriture. Vérifie l’espace libre, puis réessaie."
@@ -44,12 +45,12 @@ class Refusee:
 
 
 def lister(entreprises: Entreprises) -> list[Entreprise]:
-    return sorted(entreprises.toutes(), key=lambda e: regles.ordre_alphabetique(e.nom))
+    return sorted(entreprises.toutes(), key=lambda e: sans_accent(e.nom))
 
 
 def deja_connue(entreprises: Entreprises, saisie: str) -> str | None:
     """Le nom déjà dans la liste, si la saisie désigne la même entreprise."""
-    return entreprises.nom_connu(regles.nom_de_recherche(saisie))
+    return entreprises.nom_connu(nom_de_recherche(saisie))
 
 
 def enregistrer(
@@ -64,7 +65,7 @@ def enregistrer(
     if connue:
         return Connue(connue)
     try:
-        entreprises.ajouter(nom, regles.nom_de_recherche(nom))
+        entreprises.ajouter(nom, nom_de_recherche(nom))
     except EcritureRefuseeError:
         return Refusee(PC_REFUSE)
     return Enregistree(nom)

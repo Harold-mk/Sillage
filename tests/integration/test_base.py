@@ -68,3 +68,56 @@ def test_chaque_refus_du_pc_se_reconnait(code: int, refus: bool) -> None:
 def test_chaque_ecriture_est_forcee_sur_le_disque(tmp_path: Path) -> None:
     with closing(base.ouvrir(tmp_path / "sillage.db")) as connexion:
         assert connexion.execute("PRAGMA synchronous").fetchone() == (2,)  # 2 : FULL
+
+
+SOCLE = base.MIGRATIONS[0].read_text(encoding="utf-8")
+
+
+def base_du_socle(fichier: Path, *noms: str) -> None:
+    """Une base comme le Socle l'a livrée : version 1."""
+    with closing(sqlite3.connect(fichier, autocommit=True)) as ancienne:
+        ancienne.executescript(SOCLE)
+        for nom in noms:
+            ancienne.execute(
+                "INSERT INTO entreprise (nom, nom_recherche) VALUES (?, ?)", (nom, nom.lower())
+            )
+        ancienne.execute("PRAGMA user_version = 1")
+
+
+@pytest.mark.exigence("SAU-04")
+@pytest.mark.exemple("entreprises-I2")
+def test_une_base_d_avant_prend_la_forme_d_aujourd_hui(tmp_path: Path) -> None:
+    base_du_socle(tmp_path / "sillage.db", "Société Exemple", "Cœur-Exemple SAS")
+    with closing(base.ouvrir(tmp_path / "sillage.db")) as connexion:
+        lues = connexion.execute(
+            "SELECT nom, nom_recherche, a_completer, importee_le, archivee_le FROM entreprise"
+        ).fetchall()
+        assert lues == [
+            ("Société Exemple", "societe exemple", 0, None, None),
+            ("Cœur-Exemple SAS", "coeur exemple", 0, None, None),
+        ]
+        assert connexion.execute("PRAGMA user_version").fetchone() == (base.VERSION,)
+        assert connexion.execute("SELECT count(*) FROM domaine").fetchone() == (12,)
+
+
+@pytest.mark.exigence("SAU-04")
+@pytest.mark.exemple("entreprises-I2")
+def test_un_changement_qui_echoue_ne_touche_a_rien(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fichier = tmp_path / "sillage.db"
+    base_du_socle(fichier, "Société Exemple")
+    avant = fichier.read_bytes()
+    fautive = tmp_path / "002.sql"
+    fautive.write_text("DELETE FROM entreprise; SELECT * FROM table_inconnue;", encoding="utf-8")
+    monkeypatch.setattr(base, "MIGRATIONS", [base.MIGRATIONS[0], fautive])
+    with pytest.raises(sqlite3.OperationalError, match="table_inconnue"):
+        base.ouvrir(fichier)
+    assert fichier.read_bytes() == avant
+
+
+@pytest.mark.exemple("entreprises-I6")
+def test_la_base_refuse_les_liens_casses_et_efface_vraiment(tmp_path: Path) -> None:
+    with closing(base.ouvrir(tmp_path / "sillage.db")) as connexion:
+        assert connexion.execute("PRAGMA foreign_keys").fetchone() == (1,)
+        assert connexion.execute("PRAGMA secure_delete").fetchone() == (1,)

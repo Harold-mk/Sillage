@@ -3,6 +3,8 @@
 import sqlite3
 from pathlib import Path
 
+from sillage.commun.noms import nom_de_recherche
+
 MIGRATIONS = sorted((Path(__file__).parent / "migrations").glob("[0-9]*.sql"))
 VERSION = len(MIGRATIONS)
 REFUS_D_ECRIRE = {
@@ -28,13 +30,9 @@ def ouvrir(fichier: Path) -> sqlite3.Connection:
         _creer(fichier)
     base = _connecter(fichier)
     try:
-        base.execute("PRAGMA synchronous = FULL")  # chaque écriture est sur le disque (SAU-04)
-        _verifier(base)
-    except sqlite3.DatabaseError as erreur:
-        base.close()
-        raise DonneesIllisiblesError from erreur
+        _mettre_a_jour(base, _verifier(base))
     except Exception:
-        base.close()
+        base.close()  # un changement de forme commencé est annulé
         raise
     return base
 
@@ -54,7 +52,9 @@ def creation_refusee(fichier: Path, erreur: Exception) -> bool:
 
 def _connecter(fichier: Path) -> sqlite3.Connection:
     """La fenêtre répond depuis plusieurs fils : le pont les fait passer un par un."""
-    return sqlite3.connect(fichier, autocommit=True, check_same_thread=False)
+    base = sqlite3.connect(fichier, autocommit=True, check_same_thread=False)
+    base.create_function("nom_de_recherche", 1, nom_de_recherche, deterministic=True)
+    return base
 
 
 def _creer(fichier: Path) -> None:
@@ -63,18 +63,33 @@ def _creer(fichier: Path) -> None:
     brouillon.unlink(missing_ok=True)
     base = _connecter(brouillon)
     try:
-        for migration in MIGRATIONS:
-            base.executescript(migration.read_text(encoding="utf-8"))
-        base.execute(f"PRAGMA user_version = {VERSION}")
+        _mettre_a_jour(base, 0)
     finally:
         base.close()
     brouillon.rename(fichier)
 
 
-def _verifier(base: sqlite3.Connection) -> None:
-    version = base.execute("PRAGMA user_version").fetchone()[0]
-    if version > VERSION:
-        raise VersionPlusRecenteError
-    etat = base.execute("PRAGMA quick_check(1)").fetchone()[0]
+def _mettre_a_jour(base: sqlite3.Connection, version: int) -> None:
+    """Donne à la base la forme d'aujourd'hui en une seule écriture : tout change, ou rien."""
+    if version == VERSION:
+        return
+    etapes = [migration.read_text(encoding="utf-8") for migration in MIGRATIONS[version:]]
+    fin = f"PRAGMA user_version = {VERSION}; COMMIT;"
+    base.executescript("\n".join(["BEGIN IMMEDIATE;", *etapes, fin]))
+
+
+def _verifier(base: sqlite3.Connection) -> int:
+    """La version de la base, si elle est en bon état. Règle aussi la façon d'écrire."""
+    try:
+        base.execute("PRAGMA synchronous = FULL")  # chaque écriture est sur le disque (SAU-04)
+        base.execute("PRAGMA secure_delete = ON")  # un contenu supprimé est vraiment effacé
+        base.execute("PRAGMA foreign_keys = ON")
+        version: int = base.execute("PRAGMA user_version").fetchone()[0]
+        if version > VERSION:
+            raise VersionPlusRecenteError
+        etat = base.execute("PRAGMA quick_check(1)").fetchone()[0]
+    except sqlite3.DatabaseError as erreur:
+        raise DonneesIllisiblesError from erreur
     if version == 0 or etat != "ok":
         raise DonneesIllisiblesError
+    return version
