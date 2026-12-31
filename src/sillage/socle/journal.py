@@ -19,6 +19,7 @@ class Fait(StrEnum):
     ENTREPRISE_SUPPRIMEE = "entreprise supprimée"
     CONTACT_ENREGISTRE = "contact enregistré"
     CONTACT_SUPPRIME = "contact supprimé"
+    DOMAINES_MODIFIES = "domaines modifiés"
     ECRITURE_REFUSEE = "écriture refusée"
     ERREUR_IMPREVUE = "erreur imprévue"
 

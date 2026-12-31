@@ -12,9 +12,10 @@ import pytest
 from sillage.entreprises.adaptateurs.fiches import FichesSqlite
 from sillage.entreprises.adaptateurs.liste import ListeSqlite
 from sillage.entreprises.cas_usage import fiche as gestes
+from sillage.entreprises.cas_usage.domaines import Changements
 from sillage.entreprises.cas_usage.fiche import Connue, Enregistree, Refusee
-from sillage.entreprises.cas_usage.liste import Entreprise, lister
 from sillage.entreprises.regles.fiche import Contact, Fiche
+from sillage.entreprises.regles.liste import Domaine, Entreprise
 from sillage.socle import base
 from sillage.socle.journal import Journal
 
@@ -47,9 +48,19 @@ def connexion(tmp_path: Path) -> Iterator[sqlite3.Connection]:
 
 
 @pytest.fixture
-def fiches(connexion: sqlite3.Connection, tmp_path: Path) -> Iterator[FichesSqlite]:
+def journal(tmp_path: Path) -> Iterator[Journal]:
     with closing(Journal(tmp_path / "journal.txt")) as journal:
-        yield FichesSqlite(connexion, journal)
+        yield journal
+
+
+@pytest.fixture
+def fiches(connexion: sqlite3.Connection, journal: Journal) -> FichesSqlite:
+    return FichesSqlite(connexion, journal)
+
+
+@pytest.fixture
+def liste(connexion: sqlite3.Connection, journal: Journal) -> ListeSqlite:
+    return ListeSqlite(connexion, journal)
 
 
 def ajouter(fiches: FichesSqlite, fiche: Fiche, contact: Contact = PERSONNE) -> int:
@@ -86,9 +97,7 @@ def test_les_dates_et_le_rappel_se_relisent(fiches: FichesSqlite) -> None:
 
 @pytest.mark.exemple("socle-08")
 @pytest.mark.exemple("entreprises-05")
-def test_l_alerte_montre_le_nom_deja_enregistre(
-    fiches: FichesSqlite, connexion: sqlite3.Connection
-) -> None:
+def test_l_alerte_montre_le_nom_deja_enregistre(fiches: FichesSqlite) -> None:
     assert gestes.deja_connue(fiches, "  ") is None
     archivee = ajouter(fiches, EXEMPLE)
     gestes.changer(fiches, archivee, lambda lue: replace(lue, archivee_le=date(2027, 1, 12)))
@@ -97,7 +106,6 @@ def test_l_alerte_montre_le_nom_deja_enregistre(
     assert gestes.enregistrer(fiches, saisie, PERSONNE, autre=False) == connue
     ici = ajouter(fiches, saisie)
     assert gestes.deja_connue(fiches, "SOCIETE EXEMPLE") == Connue(ici, "societe exemple")
-    assert lister(ListeSqlite(connexion)) == [Entreprise(ici, "societe exemple")]
 
 
 @pytest.mark.exemple("entreprises-08")
@@ -189,3 +197,49 @@ def test_un_defaut_de_sillage_n_est_pas_un_refus_du_pc(
 def test_une_fiche_disparue_ne_s_invente_pas(fiches: FichesSqlite) -> None:
     with pytest.raises(LookupError):
         fiches.lire(1)
+
+
+@pytest.mark.exigence("ENT-03")
+@pytest.mark.exemple("entreprises-23")
+def test_la_liste_montre_l_essentiel_de_chaque_fiche(
+    fiches: FichesSqlite, liste: ListeSqlite
+) -> None:
+    complete = ajouter(fiches, COMPLETE, Contact(mail="contact@example.com"))
+    fiches.ajouter_contact(complete, SACHA)
+    archivee = ajouter(fiches, EXEMPLE)
+    jour = date(2027, 1, 12)
+    gestes.changer(
+        fiches,
+        archivee,
+        lambda lue: replace(lue, a_completer=True, importee_le=jour, archivee_le=jour),
+    )
+    numeros = {domaine.nom: domaine.numero for domaine in liste.domaines()}
+    domaines = tuple(Domaine(numeros[nom], nom) for nom in ("Énergie", "Banque"))
+    assert liste.toutes() == [
+        Entreprise(
+            complete,
+            "Énergies Lauréane",
+            "10 à 249",
+            "PME",
+            "LinkedIn",
+            domaines,
+            "contact@example.com",
+        ),
+        Entreprise(
+            archivee, "Société Exemple", a_completer=True, importee_le=jour, archivee_le=jour
+        ),
+    ]
+
+
+@pytest.mark.exemple("entreprises-31")
+@pytest.mark.exemple("entreprises-32")
+def test_deux_domaines_echangent_leurs_noms(fiches: FichesSqlite, liste: ListeSqlite) -> None:
+    numero = ajouter(fiches, replace(EXEMPLE, domaines=("Banque",)))
+    avant = {domaine.nom: domaine for domaine in liste.domaines()}
+    assert (avant["Banque"].fiches, avant["Médias"].fiches) == (1, 0)
+    banque, sante, medias = (avant[nom].numero for nom in ("Banque", "Santé", "Médias"))
+    liste.changer_les_domaines(Changements({banque: "Santé", sante: "Banque"}, [medias], "Mer"))
+    apres = {domaine.numero: domaine.nom for domaine in liste.domaines()}
+    assert (apres[banque], apres[sante], medias in apres) == ("Santé", "Banque", False)
+    assert "Mer" in apres.values()
+    assert fiches.lire(numero).fiche.domaines == ("Santé",)
