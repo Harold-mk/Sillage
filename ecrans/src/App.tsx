@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 import { flushSync } from "react-dom";
 import { Avis, IMPREVU, type Message } from "./composants/Avis";
 import { Menu } from "./composants/Menu";
+import { Recherche } from "./composants/Recherche";
 import { useSommeil } from "./composants/sommeil";
 import { Erreur } from "./pages/Erreur";
 import { Fiche, Supprimee } from "./pages/Fiche";
@@ -22,15 +23,28 @@ import {
 type Arrivee = { cible?: string; avant?: Vue };
 type Vue = { page: Page; arrivee: Arrivee; entamee?: boolean };
 
+const SANS_FILTRE: Criteres = {
+  recherche: "",
+  tailles: [],
+  types: [],
+  domaines: [],
+  sources: [],
+  a_completer: false,
+  page: 1,
+};
+
 export function App() {
   const [theme, setTheme] = useState<Theme>();
   const [vue, setVue] = useState<Vue>();
   const [message, setMessage] = useState<Message>();
-  const criteres = useRef<Criteres>(null); // la dernière liste vue, pour y revenir
+  const [recherche, setRecherche] = useState("");
+  const criteres = useRef(SANS_FILTRE); // la dernière liste vue, pour y revenir
   const dort = useSommeil();
 
   const montrer = (suivante: Vue, note?: Message) => {
-    if (suivante.page.genre === "liste") criteres.current = suivante.page.criteres;
+    const liste = suivante.page.genre === "liste" ? suivante.page.criteres : null;
+    if (liste) criteres.current = liste;
+    setRecherche(liste?.recherche ?? "");
     setVue(suivante);
     setMessage(note);
   };
@@ -64,7 +78,6 @@ export function App() {
     demander("ouvrir", {}).then((depart) => {
       setTheme(depart.theme);
       setVue({ page: depart.page, arrivee: {} });
-      if (depart.page.genre === "liste") criteres.current = depart.page.criteres;
     });
     return () => window.removeEventListener("keydown", echap);
   }, []);
@@ -72,7 +85,9 @@ export function App() {
   useLayoutEffect(() => {
     if (!arrivee) return;
     window.scrollTo(0, 0);
-    if (arrivee.cible) document.getElementById(arrivee.cible)?.focus();
+    if (!arrivee.cible) return;
+    const cible = document.getElementById(arrivee.cible);
+    (cible ?? document.getElementById("ajouter"))?.focus(); // la rangée a pu quitter la liste
   }, [arrivee]);
 
   if (!theme || !vue) return null; // la fenêtre a déjà la couleur du thème
@@ -97,9 +112,30 @@ export function App() {
     );
   const voirLaListe = () =>
     essayer(async () => {
-      if (!criteres.current) return;
       const cible = page.genre === "fiche" ? `fiche-${page.numero}` : "ajouter";
       montrer({ ...(await demander("lister", criteres.current)), arrivee: { cible } });
+    });
+  /** La même page, avec d'autres entreprises : ni le clavier ni l'écran ne bougent. */
+  const relister = async (champs: Partial<Criteres>) => {
+    criteres.current = { ...criteres.current, page: 1, ...champs };
+    const liste = await demander("lister", criteres.current);
+    setVue((avant) => (avant?.page.genre === "liste" ? { ...avant, ...liste } : avant));
+  };
+  const chercher = (champs: Partial<Criteres>) => essayer(() => relister(champs));
+  const toutReafficher = () => {
+    setRecherche("");
+    chercher(SANS_FILTRE);
+  };
+  const ecrireLaRecherche = (texte: string) => {
+    setRecherche(texte);
+    if (page.genre === "liste") chercher({ recherche: texte });
+  };
+  /** Entrée, depuis une autre page : la liste s'ouvre, avec cette recherche seule. */
+  const validerLaRecherche = () =>
+    essayer(async () => {
+      if (page.genre === "liste") return;
+      const liste = await demander("lister", { ...SANS_FILTRE, recherche });
+      montrer({ ...liste, arrivee: { cible: "recherche" } }, abandon());
     });
   const ouvrir = (numero: number) =>
     essayer(async () =>
@@ -117,7 +153,13 @@ export function App() {
       const retour = action === "archiver" ? "remettre" : "archiver";
       const geste = { texte: "Annuler", faire: () => deplacer(retour, numero, true) };
       const note: Message = { texte: reponse.note, role: "status", geste };
-      montrer({ page: reponse.page, arrivee: { cible: "modifier" } }, annule ? undefined : note);
+      if (page.genre !== "liste")
+        return montrer(
+          { page: reponse.page, arrivee: { cible: "modifier" } },
+          annule ? undefined : note,
+        );
+      setMessage(annule ? undefined : note);
+      await relister({ page: criteres.current.page });
     });
   const supprimer = (numero: number) =>
     essayer(async () => {
@@ -144,7 +186,6 @@ export function App() {
     const cible = suivante.genre === "liste" ? "ajouter" : "modifier";
     montrer({ page: suivante, arrivee: { cible } }, { texte: note, role: "status" });
   };
-  const avis = message && <Avis avis={message} fermer={fermerLaQuestion} />;
 
   return (
     <div className="page" data-theme={theme} data-dort={dort}>
@@ -157,39 +198,46 @@ export function App() {
           allerALaListe={page.genre === "saisie" ? abandonner : voirLaListe}
         />
       )}
-      {page.genre === "erreur" && (
-        <Erreur page={page} ouvrirLeDossier={ouvrirLeDossier} avis={avis} />
-      )}
-      {page.genre === "liste" && (
-        <Liste page={page} ajouter={ajouter} ouvrir={ouvrir} avis={avis} />
-      )}
-      {page.genre === "fiche" && (
-        <Fiche
-          page={page}
-          voirLaListe={voirLaListe}
-          modifier={() => modifier(page.numero)}
-          archiver={() => deplacer("archiver", page.numero)}
-          remettre={() => deplacer("remettre", page.numero)}
-          demanderDeSupprimer={() => demanderDeSupprimer(page)}
-          recevoir={recevoir}
-          essayer={essayer}
-          avis={avis}
-        />
-      )}
-      {page.genre === "supprimee" && (
-        <Supprimee page={page} voirLaListe={voirLaListe} avis={avis} />
-      )}
-      {page.genre === "saisie" && (
-        <Saisie
-          page={page}
-          changer={changer}
-          abandonner={abandonner}
-          terminer={terminer}
-          ouvrirConnue={ouvrirConnue}
-          essayer={essayer}
-          avis={avis}
-        />
-      )}
+      <main>
+        {page.genre !== "erreur" && (
+          <Recherche texte={recherche} ecrire={ecrireLaRecherche} valider={validerLaRecherche} />
+        )}
+        {page.genre === "erreur" && <Erreur page={page} ouvrirLeDossier={ouvrirLeDossier} />}
+        {page.genre === "liste" && (
+          <Liste
+            page={page}
+            ajouter={ajouter}
+            ouvrir={ouvrir}
+            remettre={(numero) => deplacer("remettre", numero)}
+            chercher={chercher}
+            toutReafficher={toutReafficher}
+          />
+        )}
+        {page.genre === "fiche" && (
+          <Fiche
+            page={page}
+            voirLaListe={voirLaListe}
+            modifier={() => modifier(page.numero)}
+            archiver={() => deplacer("archiver", page.numero)}
+            remettre={() => deplacer("remettre", page.numero)}
+            demanderDeSupprimer={() => demanderDeSupprimer(page)}
+            recevoir={recevoir}
+            essayer={essayer}
+          />
+        )}
+        {page.genre === "supprimee" && <Supprimee page={page} voirLaListe={voirLaListe} />}
+        {page.genre === "saisie" && (
+          <Saisie
+            page={page}
+            changer={changer}
+            abandonner={abandonner}
+            terminer={terminer}
+            ouvrirConnue={ouvrirConnue}
+            essayer={essayer}
+          />
+        )}
+        {message && <Avis avis={message} fermer={fermerLaQuestion} />}
+      </main>
     </div>
   );
 }

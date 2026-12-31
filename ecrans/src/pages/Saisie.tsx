@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Bloc } from "../composants/Bloc";
 import { ChampChoix, ChampCourt, ChampTexte, TexteLong } from "../composants/Champ";
 import { ChampDomaines } from "../composants/ChampDomaines";
@@ -24,7 +24,6 @@ type Props = {
   terminer: (page: PageListe | PageFiche, note: string) => void;
   ouvrirConnue: (nom: string) => void;
   essayer: (geste: () => Promise<void>) => Promise<void>;
-  avis: ReactNode;
 };
 const RESTE: (keyof Textes)[] = [
   "technologies",
@@ -37,8 +36,7 @@ const RESTE: (keyof Textes)[] = [
   "siren",
 ];
 
-export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...reste }: Props) {
-  const { essayer, avis } = reste;
+export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, essayer }: Props) {
   const { numero, saisie, choix } = page;
   const { nom } = saisie;
   const enCours = useRef(false);
@@ -100,7 +98,7 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...r
   // « key » : sans elle, le bouton de l’alerte deviendrait « Enregistrer » pendant le clic.
   const alerte = autre ? null : connue.connue;
   return (
-    <main>
+    <>
       <Retour revenir={abandonner} />
       <EnTete
         titre={page.titre}
@@ -233,7 +231,6 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...r
           )}
         </div>
       </form>
-      {avis}
-    </main>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { TexteLong } from "../composants/Champ";
 import { Contacts } from "../composants/Contacts";
 import { EnTete } from "../composants/EnTete";
@@ -17,16 +17,15 @@ type Props = {
   demanderDeSupprimer: () => void;
   recevoir: (page: PageFiche, note: string) => void;
   essayer: (geste: () => Promise<void>) => Promise<void>;
-  avis: ReactNode;
 };
 
-export function Fiche({ page, voirLaListe, recevoir, essayer, avis, ...gestes }: Props) {
+export function Fiche({ page, voirLaListe, recevoir, essayer, ...gestes }: Props) {
   const ouvrirSite = (champ: string) =>
     essayer(async () => {
       await demander("ouvrir_site", { numero: page.numero, champ });
     });
   return (
-    <main>
+    <>
       <Retour revenir={voirLaListe} />
       <EnTete titre={page.titre} suite={page.suite} sous={page.sous} dessin={<Immeuble />} />
       <div className="corps">
@@ -118,8 +117,7 @@ export function Fiche({ page, voirLaListe, recevoir, essayer, avis, ...gestes }:
           </div>
         </div>
       </div>
-      {avis}
-    </main>
+    </>
   );
 }
 
@@ -159,11 +157,11 @@ function Notes({ page, essayer }: Pick<Props, "page" | "essayer">) {
   );
 }
 
-type Supprimees = { page: PageSupprimee; voirLaListe: () => void; avis: ReactNode };
+type Supprimees = { page: PageSupprimee; voirLaListe: () => void };
 
-export function Supprimee({ page, voirLaListe, avis }: Supprimees) {
+export function Supprimee({ page, voirLaListe }: Supprimees) {
   return (
-    <main>
+    <>
       <Retour revenir={voirLaListe} />
       <EnTete titre={page.titre} suite={page.suite} sous={page.sous} dessin={<Immeuble />} />
       <div className="corps">
@@ -171,7 +169,6 @@ export function Supprimee({ page, voirLaListe, avis }: Supprimees) {
           Voir mes entreprises
         </button>
       </div>
-      {avis}
-    </main>
+    </>
   );
 }
