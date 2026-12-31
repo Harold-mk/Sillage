@@ -12,6 +12,7 @@ python tests/hote.py <dossier> --importer <fichier>   sans fenêtre : importe ce
 python tests/hote.py <dossier> --arret-au-geste 12    s'arrête net au 12e ordre donné à la base
 """
 
+import functools
 import importlib
 import json
 import os
@@ -20,6 +21,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any, Protocol, cast
 
@@ -220,11 +222,12 @@ def piloter(fenetre: webview.Window) -> None:
 
 
 def enregistrer_en_boucle(dossier: Path) -> None:
-    sillage = demarrage.preparer(dossier, WindowsDuTest())
-    depart = len(sillage.pont.demander({"action": "ouvrir"})["page"]["noms"])
+    pont = demarrage.preparer(dossier, WindowsDuTest()).pont
+    vide = pont.demander({"action": "commencer_saisie"})["page"]["saisie"]
+    depart = len(pont.demander({"action": "ouvrir"})["page"]["noms"])
     for numero in range(depart, depart + 100_000):
         nom = f"Société Exemple {numero}"
-        reponse = sillage.pont.demander({"action": "enregistrer", "nom": nom, "autre": False})
+        reponse = pont.demander({**vide, "action": "enregistrer", "nom": nom, "autre": False})
         repondre([nom, reponse["etat"]])
 
 
@@ -261,6 +264,12 @@ def s_arreter_au_geste(numero: int) -> None:
     vars(socle_base)["_connecter"] = connecter_et_compter
 
 
+def donner_la_date(jour: str) -> None:
+    """La fenêtre affiche les mêmes dates, quel que soit le jour où le test est lancé."""
+    ce_jour = date.fromisoformat(jour)
+    vars(demarrage)["preparer"] = functools.partial(demarrage.preparer, horloge=lambda: ce_jour)
+
+
 def valeur(option: str) -> str:
     return sys.argv[sys.argv.index(option) + 1]
 
@@ -278,6 +287,8 @@ if __name__ == "__main__":
     else:
         if "--panne-au-depart" in sys.argv:
             perdre_la_liste(Path(sys.argv[1]))
+        if "--jour" in sys.argv:
+            donner_la_date(valeur("--jour"))
         if "--webview2" in sys.argv:
             donner_a_webview2(valeur("--webview2"))
         suite = fermer_apres if "--fermee-apres" in sys.argv else piloter

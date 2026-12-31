@@ -19,6 +19,7 @@ from sillage.socle.windows import Windows
 
 RACINE = Path(__file__).resolve().parent.parent
 HOTE = RACINE / "tests" / "hote.py"
+JOUR = date(2027, 1, 12)  # la date que Sillage croit être
 TOUCHES = {"Tab": 9, "Enter": 13, "Escape": 27, " ": 32, "ArrowDown": 40, "ArrowUp": 38}
 TEXTES_SAISIS = [
     "nom",
@@ -94,20 +95,20 @@ class Essai:
         self.dossier = dossier
         self.fichier = dossier / "sillage.db"
         self.windows = FauxWindows()
-        self.jour = date(2027, 1, 12)  # la date que Sillage croit être
+        self.jour = JOUR
         self._sillage: Sillage | None = None
 
     @property
     def sillage(self) -> Sillage:
         if self._sillage is None:
-            self._sillage = preparer(self.dossier, self.windows)
+            self._sillage = preparer(self.dossier, self.windows, lambda: self.jour)
         return self._sillage
 
     def demander(self, action: str, **donnees: object) -> dict[str, Any]:
         return self.sillage.pont.demander({"action": action, **donnees})
 
     def enregistrer(self, nom: str, autre: bool = False) -> dict[str, Any]:
-        return self.demander("enregistrer", nom=nom, autre=autre)
+        return self.saisir(nom, autre=autre)
 
     def noms(self) -> list[str]:
         return list(self.demander("ouvrir")["page"]["noms"])
@@ -209,7 +210,7 @@ class Fenetre:
 
     def __init__(self, dossier: Path, *options: str, **variables: str) -> None:
         self._processus = subprocess.Popen(  # noqa: S603
-            [sys.executable, str(HOTE), str(dossier), *options],
+            [sys.executable, str(HOTE), str(dossier), "--jour", JOUR.isoformat(), *options],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             encoding="utf-8",

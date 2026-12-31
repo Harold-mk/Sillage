@@ -10,11 +10,12 @@ from typing import Any
 
 import webview
 
+from sillage.entreprises import interface
 from sillage.entreprises.adaptateurs.fiches import FichesSqlite
 from sillage.entreprises.adaptateurs.liste import ListeSqlite
-from sillage.entreprises.interface import liste as page_des_entreprises
 from sillage.socle import base, fenetre
 from sillage.socle.apparence import Apparence
+from sillage.socle.horloge import Horloge, aujourd_hui
 from sillage.socle.journal import Fait, Journal
 from sillage.socle.pont import Action, Pont
 from sillage.socle.windows import SignalDeRetour, Windows, ramener_devant, se_presenter
@@ -76,14 +77,14 @@ class Sillage:
         self.journal.close()
 
 
-def preparer(dossier: Path, windows: Windows) -> Sillage:
+def preparer(dossier: Path, windows: Windows, horloge: Horloge = aujourd_hui) -> Sillage:
     """Ouvre les données. Si elles se refusent, il ne reste que l'écran qui l'explique."""
     dossier.mkdir(parents=True, exist_ok=True)
     journal = Journal(dossier / "journal.txt")
     connexion: sqlite3.Connection | None = None
     try:
         connexion, refus = _ouvrir_la_base(dossier / "sillage.db", journal)
-        return _assembler(dossier, windows, connexion, refus, journal)
+        return _assembler(dossier, windows, horloge, connexion, refus, journal)
     except Exception as erreur:
         journal.noter(Fait.ERREUR_IMPREVUE, erreur=erreur)
         if connexion is not None:
@@ -95,6 +96,7 @@ def preparer(dossier: Path, windows: Windows) -> Sillage:
 def _assembler(
     dossier: Path,
     windows: Windows,
+    horloge: Horloge,
     connexion: sqlite3.Connection | None,
     refus: dict[str, Any],
     journal: Journal,
@@ -112,10 +114,11 @@ def _assembler(
     }
     liste = ListeSqlite(connexion) if connexion else None
     if connexion and liste:
-        actions |= page_des_entreprises.actions(FichesSqlite(connexion, journal), liste)
+        fiches = FichesSqlite(connexion, journal)
+        actions |= interface.actions(fiches, liste, windows, horloge)
 
     def ouvrir() -> dict[str, Any]:
-        page = page_des_entreprises.page(liste) if liste else refus
+        page = interface.page(liste) if liste else refus
         return {"theme": apparence.theme, "page": page}
 
     ouvrir()  # une liste illisible se découvre ici, et non devant une fenêtre vide

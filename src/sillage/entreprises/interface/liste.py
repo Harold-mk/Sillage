@@ -3,32 +3,7 @@
 from typing import Any
 
 from sillage.commun.phrases import compter
-from sillage.entreprises.cas_usage import fiche as gestes
-from sillage.entreprises.cas_usage.fiche import Connue, Enregistree, Fiches, Refusee
 from sillage.entreprises.cas_usage.liste import Entreprise, Liste, lister
-from sillage.entreprises.regles.fiche import Contact, Fiche
-from sillage.socle.pont import Action
-
-
-def actions(fiches: Fiches, liste: Liste) -> dict[str, Action]:
-    def verifier_nom(nom: str) -> dict[str, Any]:
-        connue = gestes.deja_connue(fiches, nom)
-        return {"connue": connue.nom if connue else None}
-
-    def enregistrer(nom: str, autre: bool) -> dict[str, Any]:
-        match gestes.enregistrer(fiches, Fiche(nom), Contact(), autre):
-            case Refusee(message):
-                return {"etat": "refusee", "message": message}
-            case Connue(nom=connue):
-                return {"etat": "connue", "connue": connue}
-            case Enregistree(numero):
-                note = f"{fiches.lire(numero).fiche.nom} rejoint ta liste."
-                return {"etat": "enregistree", "page": page(liste), "note": note}
-
-    return {
-        "verifier_nom": Action(verifier_nom, {"nom": str}),
-        "enregistrer": Action(enregistrer, {"nom": str, "autre": bool}),
-    }
 
 
 def page(liste: Liste) -> dict[str, Any]:
