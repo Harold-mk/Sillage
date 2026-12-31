@@ -45,6 +45,11 @@ def majuscule(texte: str) -> str:
     return texte[:1].upper() + texte[1:]
 
 
+def abreger(texte: str, au_plus: int) -> str:
+    """Le début d'un texte trop long pour une phrase."""
+    return texte if len(texte) <= au_plus else f"{texte[:au_plus].rstrip()}…"
+
+
 def jour_long(jour: date, aujourd_hui: date) -> str:
     """« 12 janvier », et l'année si ce n'est pas celle d'aujourd'hui."""
     return _jour(jour, MOIS[jour.month - 1][0], aujourd_hui)

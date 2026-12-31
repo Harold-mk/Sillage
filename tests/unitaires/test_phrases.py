@@ -41,6 +41,12 @@ def test_une_minuscule_sauf_pour_un_sigle(texte: str, attendu: str) -> None:
     assert phrases.minuscule(texte) == attendu
 
 
+@pytest.mark.exemple("entreprises-46")
+def test_un_texte_trop_long_s_abrege() -> None:
+    assert phrases.abreger("Banque", 6) == "Banque"
+    assert phrases.abreger("Banque et assurance", 7) == "Banque…"
+
+
 @pytest.mark.exemple("entreprises-11")
 def test_une_majuscule_au_debut_seulement() -> None:
     assert phrases.majuscule("énergie Verte") == "Énergie Verte"
