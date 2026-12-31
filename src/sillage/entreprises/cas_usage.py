@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from sillage.commun.noms import nom_de_recherche, sans_accent
-from sillage.entreprises import regles
+from sillage.entreprises.regles.fiche import Fiche, nettoyer, refus_de_la_fiche
 
 PC_REFUSE = "Pas enregistré : ton PC refuse l’écriture. Vérifie l’espace libre, puis réessaie."
 
@@ -57,10 +57,11 @@ def enregistrer(
     entreprises: Entreprises, saisie: str, autre: bool
 ) -> Enregistree | Connue | Refusee:
     """« autre » : l'utilisateur a vu l'alerte, et confirme que c'est une autre entreprise."""
-    nom = regles.nettoyer_nom(saisie)
-    refus = regles.refus_du_nom(nom)
+    fiche = nettoyer(Fiche(saisie))
+    refus = refus_de_la_fiche(fiche)
     if refus:
-        return Refusee(refus)
+        return Refusee(refus.message)
+    nom = fiche.nom
     connue = None if autre else deja_connue(entreprises, nom)
     if connue:
         return Connue(connue)
