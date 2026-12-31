@@ -23,13 +23,23 @@ export function App() {
   };
 
   useEffect(() => {
-    demander("ouvrir", {}).then((depart) => {
-      setTheme(depart.theme);
-      setPage(depart.page);
-    });
+    demander("ouvrir", {})
+      .then((depart) => {
+        setTheme(depart.theme);
+        setPage(depart.page);
+      })
+      .catch(() => setMessage(IMPREVU));
   }, []);
 
-  if (!theme || !page) return null; // la fenêtre a déjà la couleur du thème
+  // La fenêtre a déjà la couleur du thème. Sans premier écran, elle le dit au lieu de rester vide.
+  if (!theme || !page)
+    return message ? (
+      <div className="page" data-theme="clair">
+        <main>
+          <Avis avis={message} />
+        </main>
+      </div>
+    ) : null;
 
   const changerTheme = () =>
     essayer(async () => {

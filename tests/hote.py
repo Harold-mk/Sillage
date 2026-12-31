@@ -2,19 +2,24 @@
 
 python tests/hote.py <dossier> [--sombre]     la vraie fenêtre, pilotée par le test
                                  [--sans-explorateur]  aucun dossier ne s'ouvre
+                                 [--panne-au-depart]   la liste se perd avant le premier écran
 python tests/hote.py <dossier> --en-boucle    sans fenêtre : enregistre jusqu'à être tué
 """
 
 import importlib
 import json
+import sqlite3
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol, cast
 
 import webview
 
 from sillage import demarrage
+from sillage.socle import fenetre as cadre
+from sillage.socle.pont import Pont
 from sillage.socle.windows import Windows
 
 SORTIE = sys.stdout
@@ -40,6 +45,21 @@ class Tache(Protocol):
     IsFaulted: bool
     Exception: object
     Result: str
+
+
+def perdre_la_liste(dossier: Path) -> None:
+    """La base tombe en panne une fois Sillage prêt, juste avant que sa fenêtre s'ouvre."""
+    ouvrir = cadre.ouvrir
+
+    def ouvrir_trop_tard(
+        pont: Pont, theme: str, lieu: Path, suite: Callable[[webview.Window], None]
+    ) -> None:
+        base = sqlite3.connect(dossier / "sillage.db", autocommit=True)
+        base.execute("ALTER TABLE entreprise RENAME TO ailleurs")
+        base.close()
+        ouvrir(pont, theme, lieu, suite)
+
+    vars(cadre)["ouvrir"] = ouvrir_trop_tard
 
 
 def surveiller(evenement: str, details: tuple[Any, ...]) -> None:
@@ -113,4 +133,6 @@ if __name__ == "__main__":
     if "--en-boucle" in sys.argv:
         enregistrer_en_boucle(Path(sys.argv[1]))
     else:
+        if "--panne-au-depart" in sys.argv:
+            perdre_la_liste(Path(sys.argv[1]))
         sys.exit(demarrage.principal([sys.argv[1]], WindowsDuTest(), quand_ouverte=piloter))
