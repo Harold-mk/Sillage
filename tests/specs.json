@@ -1,1 +1,15 @@
-{}
+{
+  "socle": {
+    "exigences": [
+      "SAU-04",
+      "SEC-02",
+      "SEC-03",
+      "QUA-01",
+      "QUA-02",
+      "QUA-03",
+      "QUA-06"
+    ],
+    "exemples": 18,
+    "integration": 7
+  }
+}
