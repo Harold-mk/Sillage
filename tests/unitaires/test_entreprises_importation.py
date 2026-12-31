@@ -156,6 +156,18 @@ def test_deux_lignes_reunies() -> None:
     )
 
 
+@pytest.mark.exigence("ENT-06")
+@pytest.mark.exemple("entreprises-45")
+def test_deux_lignes_reunies_ne_repetent_pas_leur_remarque() -> None:
+    faute = "Taille « grande » non reconnue : à compléter plus tard."
+    lignes = [replace(ligne(numero, "Groupe Kervadec"), remarques=(faute,)) for numero in (6, 9)]
+    assert seule(lignes).remarques == (
+        faute,
+        "Deux lignes portent ce nom : Sillage les réunit.",
+        "À compléter plus tard : type et domaine.",
+    )
+
+
 @pytest.mark.exigence("ENT-07")
 @pytest.mark.exemple("entreprises-40")
 def test_deux_contacts_de_plus() -> None:

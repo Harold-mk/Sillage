@@ -139,7 +139,7 @@ class _Reunion:
             self._completer_la_fiche(ligne.fiche, qui)
             if ligne.contact != Contact():
                 self._completer_les_contacts(ligne.contact, qui)
-            self._remarques += ligne.remarques
+            self._remarques += [r for r in ligne.remarques if r not in self._remarques]
         reste = manque(self._fiche)
         fiche = replace(
             self._depart,

@@ -146,13 +146,17 @@ def test_vingt_arrets_pendant_l_import(tmp_path: Path, gros: Path) -> None:
 
     def arreter(tour: int) -> tuple[str, bool]:
         dossier = tmp_path / str(tour)
+        journal = dossier / "sillage.db-journal"  # présent tant que SQLite écrit
         commande = [sys.executable, str(HOTE), str(dossier), "--importer", str(gros)]
         with subprocess.Popen(commande, stdout=subprocess.PIPE) as programme:  # noqa: S603
             assert programme.stdout is not None
             assert programme.stdout.readline().strip() == b'"apercu"'
-            time.sleep(hasard.uniform(0, 0.25))
+            # Un tour sur deux attend l'écriture : sur un PC occupé, elle commence plus tard.
+            while tour % 2 and not journal.exists() and programme.poll() is None:
+                time.sleep(0.001)
+            time.sleep(hasard.uniform(0, 0.1 if tour % 2 else 0.25))
             programme.kill()
-        en_cours = (dossier / "sillage.db-journal").exists()  # SQLite écrivait encore
+        en_cours = journal.exists()
         essai = Essai(dossier)
         try:
             return essai.lister()["titre"], en_cours
@@ -161,7 +165,7 @@ def test_vingt_arrets_pendant_l_import(tmp_path: Path, gros: Path) -> None:
 
     restes = [arreter(tour) for tour in range(20)]
     assert {titre for titre, _ in restes} <= {"Entreprises.", "1\u202f500 entreprises."}
-    assert any(en_cours for _, en_cours in restes), "aucun arrêt n'est tombé pendant l'écriture"
+    assert sum(en_cours for _, en_cours in restes) >= 5, "trop peu d'arrêts pendant l'écriture"
 
 
 @pytest.mark.exigence("SEC-04")
