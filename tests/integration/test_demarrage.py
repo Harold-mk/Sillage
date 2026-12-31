@@ -137,3 +137,22 @@ def test_un_refus_d_ecrire_se_note(essai: Essai, geste: str) -> None:
     else:
         essai.demander("changer_theme")
     assert derniere_ligne(essai).endswith("  écriture refusée, OperationalError")
+
+
+@pytest.mark.exemple("socle-21")
+def test_un_message_ouvert_ne_bloque_pas_le_lancement_suivant(tmp_path: Path) -> None:
+    (tmp_path / "occupe").write_text("un fichier, pas un dossier")
+    dossier = tmp_path / "occupe" / "essai"
+    libres: list[bool] = []
+
+    class WindowsLent(FauxWindows):
+        """Le message reste à l'écran pendant que l'utilisateur relance Sillage."""
+
+        def dire(self, titre: str, texte: str) -> None:
+            super().dire(titre, texte)
+            with ThreadPoolExecutor(1) as autre_programme:
+                suivant = SignalDeRetour(dossier)
+                libres.append(autre_programme.submit(suivant.prendre_la_place).result(40))
+
+    assert demarrage.principal([str(dossier)], WindowsLent()) == 1
+    assert libres == [True]
