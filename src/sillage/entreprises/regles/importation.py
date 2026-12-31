@@ -64,17 +64,19 @@ def cles_du_contact(contact: Contact) -> list[tuple[str, str]]:
 
 
 def cle_du_domaine(nom: str) -> str:
+    """ENT-07 : un domaine écrit autrement est le même domaine."""
     return " ".join(mots(nom))
 
 
 def _pareil(champ: str, note: str | tuple[str, ...], dit: str | tuple[str, ...]) -> bool:
-    """Une autre écriture de la même chose, ou des domaines déjà tous là, ne se disent pas."""
+    """ENT-07 : ce que le fichier écrit autrement, sans rien dire d'autre, ne se signale pas."""
     if isinstance(note, tuple):
         return set(dit) <= set(note)
     return _cle(champ, note) == _cle(champ, str(dit))
 
 
 def _cle(champ: str, texte: str) -> str:
+    """ENT-07 : une adresse se compare exactement, un autre texte sans sa ponctuation."""
     if champ in ADRESSES:
         return texte.casefold()
     entre = "" if champ == "telephone" else " "
@@ -82,5 +84,6 @@ def _cle(champ: str, texte: str) -> str:
 
 
 def _citer(valeur: str | tuple[str, ...]) -> str:
+    """ENT-05 : dans l'aperçu, une valeur longue se cite par son début."""
     texte = valeur if isinstance(valeur, str) else enumerer([minuscule(nom) for nom in valeur])
     return abreger(" ".join(texte.split()), CITATION)

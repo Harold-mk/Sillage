@@ -57,6 +57,7 @@ def minuscule(texte: str) -> str:
 
 
 def majuscule(texte: str) -> str:
+    """Pour un mot au début d'une phrase. Le reste ne change pas."""
     return texte[:1].upper() + texte[1:]
 
 
@@ -76,5 +77,6 @@ def jour_court(jour: date, aujourd_hui: date) -> str:
 
 
 def _jour(jour: date, mois: str, aujourd_hui: date) -> str:
+    """« 1er janvier » : le premier du mois ne s'écrit pas comme les autres."""
     annee = f" {jour.year}" if jour.year != aujourd_hui.year else ""
     return f"{'1er' if jour.day == 1 else jour.day} {mois}{annee}"

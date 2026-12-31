@@ -121,7 +121,7 @@ def lire_ligne(numero: int, cases: Sequence[str], colonnes: Mapping[int, Colonne
 
 
 def _valeur(colonne: Colonne, case: str) -> tuple[str, str]:
-    """Ce que Sillage garde de cette case, et ce qu'il en dit s'il la laisse vide."""
+    """ENT-06 : ce que Sillage garde d'une case, et ce qu'il en dit s'il la laisse vide."""
     champ = colonne.champ.removeprefix("contact_")
     texte = nettoyer_texte(champ, case)
     if not texte or colonne.champ == "nom":
@@ -135,6 +135,7 @@ def _valeur(colonne: Colonne, case: str) -> tuple[str, str]:
 
 
 def _comprendre(colonne: Colonne, champ: str, texte: str) -> str:
+    """ENT-06 : une valeur que Sillage ne reconnaît pas reste vide, il ne devine pas."""
     if colonne.valeurs:
         cle = _cle(texte).replace("salaries", "")
         return next((valeur for valeur in colonne.valeurs if _cle(valeur) == cle), "")
@@ -143,6 +144,7 @@ def _comprendre(colonne: Colonne, champ: str, texte: str) -> str:
 
 
 def _domaines(colonne: Colonne, case: str) -> tuple[tuple[str, ...], str]:
+    """ENT-05 : une case peut donner plusieurs domaines, séparés par une virgule."""
     noms = [" ".join(nom.split()) for nom in re.split("[,;]", case)]
     ecrits = [nom for nom in noms if mots(nom)]
     gardes = tuple(nom for nom in ecrits if not trop_long("domaine", nom))
@@ -150,19 +152,22 @@ def _domaines(colonne: Colonne, case: str) -> tuple[tuple[str, ...], str]:
 
 
 def _trop_long(colonne: Colonne) -> str:
+    """ENT-06 : « Activité trop longue : laissée vide. »"""
     return f"{colonne.titre} trop {LONG[colonne.accord]} : {_laisse_vide(colonne)}."
 
 
 def _non_reconnu(colonne: Colonne, texte: str) -> str:
+    """ENT-06 : « Taille « grande » non reconnue : à compléter plus tard. »"""
     suite = "à compléter plus tard" if colonne.champ in A_COMPLETER else _laisse_vide(colonne)
     cite = abreger(texte, CITATION)
     return f"{colonne.titre} « {cite} » non reconnu{colonne.accord} : {suite}."
 
 
 def _laisse_vide(colonne: Colonne) -> str:
+    """ENT-06 : « laissé vide », accordé avec le nom de la colonne."""
     return f"laissé{colonne.accord} vide{'s' if colonne.accord == 'es' else ''}"
 
 
 def _cle(texte: str) -> str:
-    """« Start-up » et « startup », « 5 000 et plus » et « 5000 et plus » se valent."""
+    """ENT-05 : « Start-up » et « startup », « 5 000 et plus » et « 5000 et plus » se valent."""
     return "".join(mots(texte))

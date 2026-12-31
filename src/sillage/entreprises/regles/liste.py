@@ -42,7 +42,7 @@ class Criteres:
 
 
 def filtre(criteres: Criteres) -> bool:
-    """Vrai si une partie de la liste peut être cachée."""
+    """ENT-03 : vrai si la recherche ou un filtre peut cacher une partie de la liste."""
     return criteres != Criteres(recherche=criteres.recherche) or bool(criteres.recherche.strip())
 
 

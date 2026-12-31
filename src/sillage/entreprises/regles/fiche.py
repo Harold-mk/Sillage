@@ -41,7 +41,7 @@ class Contact:
 
     @property
     def titre(self) -> str:
-        """Sans nom, l'adresse mail en tient lieu."""
+        """ENT-01 : un contact sans nom se montre avec son adresse mail."""
         return self.nom or self.mail
 
 
@@ -85,6 +85,7 @@ def nettoyer[T: (Fiche, Contact)](saisie: T) -> T:
 
 
 def nettoyer_texte(champ: str, texte: str) -> str:
+    """ENT-01 : une activité ou des notes gardent leurs lignes, un SIREN perd ses espaces."""
     if champ in TEXTES_LONGS:
         return texte.strip()  # leurs retours à la ligne sont voulus
     return ("" if champ == "siren" else " ").join(texte.split())
@@ -111,6 +112,7 @@ def refus_du_contact(contact: Contact) -> Refus | None:
 
 
 def refus_de_longueur(saisie: Fiche | Contact) -> Refus | None:
+    """ENT-01 : un texte trop long se refuse, il ne se coupe pas."""
     for champ, texte in vars(saisie).items():
         if isinstance(texte, str) and trop_long(champ, texte):
             au_plus = nombre(limite(champ))
@@ -119,10 +121,12 @@ def refus_de_longueur(saisie: Fiche | Contact) -> Refus | None:
 
 
 def limite(champ: str) -> int:
+    """ENT-01 : 5 000 caractères pour l'activité, l'actualité et les notes, 200 ailleurs."""
     return 5000 if champ in TEXTES_LONGS else 200
 
 
 def trop_long(champ: str, texte: str) -> bool:
+    """ENT-01 : la limite elle-même est encore permise."""
     return len(texte) > limite(champ)
 
 
@@ -137,6 +141,6 @@ def manque(fiche: Fiche) -> list[str]:
 
 
 def adresse_de_site(texte: str) -> str | None:
-    """L'adresse à ouvrir dans le navigateur, ou rien si ce texte n'est pas un site."""
+    """ENT-01 : l'adresse à ouvrir d'un clic, ou rien si ce texte n'est pas un site."""
     site = SITE.fullmatch(texte)
     return f"{(site[1] or 'https').lower()}://{site[2]}" if site else None
