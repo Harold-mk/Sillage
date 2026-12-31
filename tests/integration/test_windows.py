@@ -1,5 +1,7 @@
 """Ce que Sillage demande au vrai Windows."""
 
+import subprocess
+import sys
 import threading
 import time
 import winreg
@@ -13,6 +15,7 @@ import pytest
 from sillage.socle import windows
 from sillage.socle.windows import SignalDeRetour, Windows
 
+COPIE = Path(__file__).parent.parent / "copie.py"
 DESINSTALLE = "0.0.0.0"  # noqa: S104  (un numéro de version, pas une adresse)
 
 
@@ -198,3 +201,39 @@ def test_un_dossier_qui_ne_s_ouvre_pas_est_une_erreur(
     else:
         with pytest.raises(OSError, match="dossier"):
             Windows().ouvrir_dossier(tmp_path)
+
+
+@pytest.mark.exemple("entreprises-16")
+def test_un_texte_copie_se_colle_ailleurs() -> None:
+    commande = [sys.executable, "-X", "utf8", str(COPIE), "noa@example.com, été"]
+    rendu = subprocess.run(commande, capture_output=True, encoding="utf-8", timeout=30, check=False)  # noqa: S603
+    assert (rendu.stdout, rendu.stderr) == ("noa@example.com, été", "")
+
+
+@pytest.mark.exemple("entreprises-16")
+def test_un_presse_papiers_occupe_se_dit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(windows, "bureau", SimpleNamespace(OpenClipboard=lambda _: 0))
+    monkeypatch.setattr(windows, "ENTRE_DEUX", 0)
+    with pytest.raises(OSError, match="presse-papiers"):
+        Windows().copier("noa@example.com")
+
+
+@pytest.mark.exemple("entreprises-19")
+@pytest.mark.parametrize("rendu", [42, 31])
+def test_le_site_s_ouvre_dans_le_navigateur_habituel(
+    monkeypatch: pytest.MonkeyPatch, rendu: int
+) -> None:
+    """Le test vérifie ce que Sillage demande à Windows, sans ouvrir de vraie page."""
+    demandes: list[tuple[str, str]] = []
+
+    def lancer(_: object, verbe: str, quoi: str, *__: object) -> int:
+        demandes.append((verbe, quoi))
+        return rendu
+
+    monkeypatch.setattr(windows, "explorateur", SimpleNamespace(ShellExecuteW=lancer))
+    if rendu == 42:
+        Windows().ouvrir_site("https://laureane.example")
+    else:
+        with pytest.raises(OSError, match="code 31"):
+            Windows().ouvrir_site("https://laureane.example")
+    assert demandes == [("open", "https://laureane.example")]

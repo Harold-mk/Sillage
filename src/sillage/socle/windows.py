@@ -1,8 +1,9 @@
-"""Ce que Sillage demande à Windows : thème, message, dossier, fenêtre déjà ouverte."""
+"""Ce que Sillage demande à Windows : thème, message, dossier, site, copie, fenêtre ouverte."""
 
 import ctypes
 import hashlib
 import threading
+import time
 import winreg
 from collections.abc import Callable
 from ctypes import wintypes
@@ -23,6 +24,9 @@ TOUS_LES_PROGRAMMES = 0xFFFFFFFF
 FENETRE_NORMALE = 1
 RENDRE_SA_TAILLE = 9
 ECHEC_AU_PLUS = 32  # ShellExecuteW ne lève rien : il rend 32 ou moins
+TEXTE = 13  # le seul format que Sillage met dans le presse-papiers
+DEPLACABLE = 2  # ce que Windows exige pour la mémoire qu'on lui confie
+ESSAIS_DE_COPIE, ENTRE_DEUX = 20, 0.05  # un autre programme tient parfois le presse-papiers
 
 noyau = ctypes.WinDLL("kernel32", use_last_error=True)
 noyau.CreateEventW.argtypes = [
@@ -43,11 +47,19 @@ noyau.WaitForMultipleObjects.argtypes = [
     wintypes.BOOL,
     wintypes.DWORD,
 ]
+noyau.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+noyau.GlobalAlloc.restype = wintypes.HGLOBAL
+noyau.GlobalLock.argtypes = [wintypes.HGLOBAL]
+noyau.GlobalLock.restype = wintypes.LPVOID
+noyau.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
 bureau = ctypes.WinDLL("user32")
 bureau.IsIconic.argtypes = [wintypes.HWND]
 bureau.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 bureau.SetForegroundWindow.argtypes = [wintypes.HWND]
 bureau.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+bureau.OpenClipboard.argtypes = [wintypes.HWND]
+bureau.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+bureau.SetClipboardData.restype = wintypes.HANDLE
 explorateur = ctypes.WinDLL("shell32")
 explorateur.ShellExecuteW.restype = ctypes.c_ssize_t
 
@@ -67,11 +79,30 @@ class Windows:
         bureau.MessageBoxW(None, texte, titre, 0)
 
     def ouvrir_dossier(self, dossier: Path) -> None:
-        rendu = explorateur.ShellExecuteW(
-            None, "explore", str(dossier), None, None, FENETRE_NORMALE
-        )
-        if rendu <= ECHEC_AU_PLUS:
-            raise OSError(f"Windows n'ouvre pas le dossier : code {rendu}")
+        _lancer("explore", str(dossier), "le dossier")
+
+    def ouvrir_site(self, adresse: str) -> None:
+        """Dans le navigateur habituel. Celui qui appelle garantit que c'est un site."""
+        _lancer("open", adresse, "le site")
+
+    def copier(self, texte: str) -> None:
+        """Dans le presse-papiers. La page ne le peut pas : elle n'a pas d'adresse sûre."""
+        contenu = ctypes.create_unicode_buffer(texte)
+        for _ in range(ESSAIS_DE_COPIE):
+            if bureau.OpenClipboard(None):
+                break
+            time.sleep(ENTRE_DEUX)
+        else:
+            raise OSError("un autre programme tient le presse-papiers")
+        try:
+            bureau.EmptyClipboard()
+            memoire = noyau.GlobalAlloc(DEPLACABLE, ctypes.sizeof(contenu))
+            ctypes.memmove(noyau.GlobalLock(memoire), contenu, ctypes.sizeof(contenu))
+            noyau.GlobalUnlock(memoire)
+            if not bureau.SetClipboardData(TEXTE, memoire):  # la mémoire est alors à Windows
+                raise OSError("Windows refuse la copie")
+        finally:
+            bureau.CloseClipboard()
 
 
 class SignalDeRetour:
@@ -126,6 +157,12 @@ def ramener_devant(poignee: int) -> None:
     if bureau.IsIconic(poignee):
         bureau.ShowWindow(poignee, RENDRE_SA_TAILLE)
     bureau.SetForegroundWindow(poignee)
+
+
+def _lancer(verbe: str, quoi: str, nom: str) -> None:
+    rendu = explorateur.ShellExecuteW(None, verbe, quoi, None, None, FENETRE_NORMALE)
+    if rendu <= ECHEC_AU_PLUS:
+        raise OSError(f"Windows n'ouvre pas {nom} : code {rendu}")
 
 
 def _valeur(racine: int, cle: str, nom: str) -> object:
