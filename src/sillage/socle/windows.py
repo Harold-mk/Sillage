@@ -15,8 +15,10 @@ WEBVIEW2 = (
     (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\{CLIENTS}"),
     (winreg.HKEY_CURRENT_USER, rf"Software\{CLIENTS}"),
 )
-DEJA_LA = 183  # ERROR_ALREADY_EXISTS
 SANS_LIMITE = 0xFFFFFFFF
+LA_PLACE = {0, 0x80}  # libre, ou laissée par un Sillage arrêté brutalement
+REVENUE = 1
+DEMANDES, ATTENTE = 60, 500  # 60 fois une demi-seconde
 TOUS_LES_PROGRAMMES = 0xFFFFFFFF
 FENETRE_NORMALE = 1
 RENDRE_SA_TAILLE = 9
@@ -30,8 +32,17 @@ noyau.CreateEventW.argtypes = [
     wintypes.LPCWSTR,
 ]
 noyau.CreateEventW.restype = wintypes.HANDLE
+noyau.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+noyau.CreateMutexW.restype = wintypes.HANDLE
+noyau.ReleaseMutex.argtypes = [wintypes.HANDLE]
 noyau.SetEvent.argtypes = [wintypes.HANDLE]
 noyau.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+noyau.WaitForMultipleObjects.argtypes = [
+    wintypes.DWORD,
+    ctypes.POINTER(wintypes.HANDLE),
+    wintypes.BOOL,
+    wintypes.DWORD,
+]
 bureau = ctypes.WinDLL("user32")
 bureau.IsIconic.argtypes = [wintypes.HWND]
 bureau.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
@@ -64,25 +75,45 @@ class Windows:
 
 
 class SignalDeRetour:
-    """Un seul Sillage par dossier : le second lancement prévient le premier, puis s'arrête."""
+    """Un seul Sillage par dossier : le second lancement ramène sa fenêtre, ou prend sa place."""
 
     def __init__(self, dossier: Path) -> None:
         lieu = str(dossier.resolve()).casefold().encode()
         nom = f"Local\\Sillage-{hashlib.sha256(lieu).hexdigest()}"
-        self._signal = noyau.CreateEventW(None, False, False, nom)
-        self.deja_ouvert = ctypes.get_last_error() == DEJA_LA
+        self._place = noyau.CreateMutexW(None, False, nom)
+        self._demande = noyau.CreateEventW(None, False, False, f"{nom}-demande")
+        self._reponse = noyau.CreateEventW(None, False, False, f"{nom}-reponse")
 
-    def prevenir(self) -> None:
-        """Windows ne laisse passer devant que si le programme lancé par l'utilisateur l'accepte."""
+    def prendre_la_place(self) -> bool:
+        """Faux si la fenêtre déjà ouverte est revenue. Si elle se ferme, attend sa fin."""
+        if self._attendre(0) in LA_PLACE:
+            return True
+        # Windows ne laisse passer devant que si le programme lancé par l'utilisateur l'accepte.
         bureau.AllowSetForegroundWindow(TOUS_LES_PROGRAMMES)
-        noyau.SetEvent(self._signal)
+        for _ in range(DEMANDES):
+            noyau.SetEvent(self._demande)
+            rendu = self._attendre(ATTENTE)
+            if rendu in LA_PLACE or rendu == REVENUE:
+                return rendu != REVENUE
+        raise TimeoutError("le Sillage déjà ouvert ne répond pas")
 
-    def ecouter(self, revenir: Callable[[], object]) -> None:
+    def rendre_la_place(self) -> None:
+        noyau.ReleaseMutex(self._place)
+
+    def ecouter(self, revenir: Callable[[], bool]) -> None:
+        """« revenir » rend faux si la fenêtre est fermée : le second lancement attend alors."""
+
         def attendre() -> None:
-            while noyau.WaitForSingleObject(self._signal, SANS_LIMITE) == 0:
-                revenir()
+            while noyau.WaitForSingleObject(self._demande, SANS_LIMITE) == 0:
+                if revenir():
+                    noyau.SetEvent(self._reponse)
 
         threading.Thread(target=attendre, daemon=True).start()
+
+    def _attendre(self, millisecondes: int) -> int:
+        """Ce qui arrive en premier : la place, la réponse de la fenêtre ouverte, ou rien."""
+        deux = (wintypes.HANDLE * 2)(self._place, self._reponse)
+        return int(noyau.WaitForMultipleObjects(2, deux, False, millisecondes))
 
 
 def se_presenter() -> None:

@@ -3,6 +3,7 @@
 import sqlite3
 import sys
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -143,23 +144,42 @@ def principal(
     if not windows.webview2_present():
         windows.dire("Sillage", SANS_WEBVIEW2)
         return 1
-    dossier = Path(arguments[0])
-    signal = SignalDeRetour(dossier)
-    if signal.deja_ouvert:
-        signal.prevenir()
-        return 0
-
-    def au_depart(ouverte: webview.Window) -> None:
-        signal.ecouter(lambda: ramener_devant(fenetre.poignee(ouverte)))
-        quand_ouverte(ouverte)
-
-    se_presenter()
     try:
-        _montrer(dossier, windows, au_depart)
+        _ouvrir_une_seule_fois(Path(arguments[0]), windows, quand_ouverte)
     except OuvertureImpossibleError as impossible:
         windows.dire("Sillage", str(impossible))
         return 1
     return 0
+
+
+def _ouvrir_une_seule_fois(
+    dossier: Path, windows: Windows, quand_ouverte: Callable[[webview.Window], None]
+) -> None:
+    """La fenêtre déjà ouverte revient devant. Si elle se ferme, une nouvelle prend sa place."""
+    signal = SignalDeRetour(dossier)
+
+    def au_depart(ouverte: webview.Window) -> None:
+        def revenir() -> bool:
+            if ouverte.events.closed.is_set():
+                return False
+            ramener_devant(fenetre.poignee(ouverte))
+            return True
+
+        signal.ecouter(revenir)
+        quand_ouverte(ouverte)
+
+    try:
+        if not signal.prendre_la_place():
+            return
+    except TimeoutError as erreur:
+        with closing(Journal(dossier / "journal.txt")) as journal:
+            journal.noter(Fait.ERREUR_IMPREVUE, erreur=erreur)
+        raise OuvertureImpossibleError(PAS_OUVERT) from erreur
+    se_presenter()
+    try:
+        _montrer(dossier, windows, au_depart)
+    finally:
+        signal.rendre_la_place()
 
 
 def _montrer(dossier: Path, windows: Windows, au_depart: Callable[[webview.Window], None]) -> None:
