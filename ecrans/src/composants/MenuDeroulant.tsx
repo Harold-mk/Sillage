@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 import { Signe } from "./Signes";
 
 type Props = {
+  id?: string;
   nom: string;
   aspect: string;
   bouton: ReactNode;
@@ -11,7 +12,7 @@ type Props = {
 };
 
 /** Le menu foncé qui s'ouvre sous son bouton. Échap ne ferme que lui, et rend le clavier. */
-export function MenuDeroulant({ nom, aspect, bouton, large = false, children }: Props) {
+export function MenuDeroulant({ id, nom, aspect, bouton, large = false, children }: Props) {
   const cadre = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [ouvert, setOuvert] = useState(false);
@@ -47,6 +48,7 @@ export function MenuDeroulant({ nom, aspect, bouton, large = false, children }: 
   return (
     <div className="deroule" ref={cadre}>
       <button
+        id={id}
         type="button"
         className={aspect}
         aria-haspopup="menu"
@@ -78,8 +80,14 @@ export function MenuDeroulant({ nom, aspect, bouton, large = false, children }: 
 
 type Choix = { texte: string; choisir: () => void };
 
-/** Un choix du menu. Avec « choisie », il porte une coche. */
+/** Une action, ou un choix parmi d'autres : avec « choisie », il porte une coche. */
 export function Option({ texte, choisir, choisie }: Choix & { choisie?: boolean }) {
+  if (choisie === undefined)
+    return (
+      <button type="button" role="menuitem" onClick={choisir}>
+        {texte}
+      </button>
+    );
   return (
     <button type="button" role="menuitemradio" aria-checked={choisie} onClick={choisir}>
       {texte}

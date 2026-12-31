@@ -9,6 +9,17 @@ export type PageListe = {
   sous: string;
   noms: string[];
   numeros: number[]; // dans le même ordre : deux entreprises peuvent porter le même nom
+  criteres: Criteres; // ce qu'il faut redemander pour revoir la même liste
+};
+
+export type Criteres = {
+  recherche: string;
+  tailles: string[];
+  types: string[];
+  domaines: number[];
+  sources: string[];
+  a_completer: boolean;
+  page: number;
 };
 
 export type PageErreur = {
@@ -52,31 +63,70 @@ export type PageSaisie = {
   haut: string;
   phrase: string;
   texte: string;
+  second: string | null; // le bouton à côté d'« Enregistrer »
   contact: boolean;
   saisie: Saisie;
   choix: Record<"taille" | "type" | "source" | "stagiaires" | "domaines", Choix[]>;
 };
 
-export type Page = PageListe | PageErreur | PageSaisie;
+export type ContactLu = Contact & { numero: number; titre: string };
+
+export type PageFiche = {
+  genre: "fiche";
+  numero: number;
+  titre: string;
+  suite: string;
+  sous: string;
+  archivee: boolean;
+  sait: string[];
+  infos: { titre: string; texte: string; site: string }[]; // « site » : il s'ouvre d'un clic
+  contacts: ContactLu[];
+  notes: string;
+  suppression: string;
+};
+
+export type PageSupprimee = { genre: "supprimee"; titre: string; suite: string; sous: string };
+
+export type Page = PageListe | PageErreur | PageSaisie | PageFiche | PageSupprimee;
 
 export type Refus = { message: string; champ?: string };
 export type Connue = { connue: string | null; archivee?: true };
-export type Enregistrement<Rendue> =
-  | ({ etat: "refusee" } & Refus)
-  | ({ etat: "connue" } & Connue)
-  | { etat: "enregistree"; page: Rendue; note: string };
+type Refusee = { etat: "refusee" } & Refus;
+export type EnregistrementSimple<Rendue> =
+  Refusee | { etat: "enregistree"; page: Rendue; note: string };
+export type Enregistrement<Rendue> = EnregistrementSimple<Rendue> | ({ etat: "connue" } & Connue);
+
+type Numero = { numero: number };
 
 type Messages = {
   ouvrir: { envoi: object; reponse: { theme: Theme; page: PageListe | PageErreur } };
   changer_theme: { envoi: object; reponse: { theme: Theme } };
   ouvrir_dossier: { envoi: object; reponse: object };
   commencer_saisie: { envoi: object; reponse: { page: PageSaisie } };
+  commencer_modification: { envoi: Numero; reponse: { page: PageSaisie } };
   verifier_nom: { envoi: { nom: string }; reponse: Connue };
+  verifier_renommage: { envoi: Numero & { nom: string }; reponse: Connue };
   nommer_domaine: {
     envoi: { nom: string; connus: string[] };
     reponse: { nom: string } | { message: string };
   };
   enregistrer: { envoi: Saisie & { autre: boolean }; reponse: Enregistrement<PageListe> };
+  modifier: { envoi: Numero & Saisie & { autre: boolean }; reponse: Enregistrement<PageFiche> };
+  lister: { envoi: Criteres; reponse: { page: PageListe } };
+  ouvrir_fiche: { envoi: Numero; reponse: { page: PageFiche } };
+  ouvrir_fiche_connue: { envoi: { nom: string }; reponse: { page: PageFiche } };
+  archiver: { envoi: Numero; reponse: EnregistrementSimple<PageFiche> };
+  remettre: { envoi: Numero; reponse: EnregistrementSimple<PageFiche> };
+  supprimer: { envoi: Numero; reponse: EnregistrementSimple<PageSupprimee> };
+  noter: { envoi: Numero & { notes: string }; reponse: Refusee | { etat: "enregistree" } };
+  ajouter_contact: {
+    envoi: { entreprise: number } & Contact;
+    reponse: EnregistrementSimple<PageFiche>;
+  };
+  modifier_contact: { envoi: Numero & Contact; reponse: EnregistrementSimple<PageFiche> };
+  supprimer_contact: { envoi: Numero; reponse: EnregistrementSimple<PageFiche> };
+  copier_adresse: { envoi: Numero & { contact: number }; reponse: object };
+  ouvrir_site: { envoi: Numero & { champ: string }; reponse: { ouverte: boolean } };
 };
 
 declare global {
@@ -91,11 +141,17 @@ const branche = new Promise<void>((pret) => {
   else window.addEventListener("pywebviewready", () => pret(), { once: true });
 });
 
-export async function demander<Action extends keyof Messages>(
+/** Les demandes partent une par une, dans l'ordre des gestes : une note écrite avant de changer
+ * de page est gardée avant que la page suivante se lise. */
+let derniere: Promise<unknown> = branche;
+
+export function demander<Action extends keyof Messages>(
   action: Action,
   envoi: Messages[Action]["envoi"],
 ): Promise<Messages[Action]["reponse"]> {
-  await branche;
-  const reponse = await window.pywebview?.api?.demander?.({ action, ...envoi });
-  return reponse as Messages[Action]["reponse"];
+  const reponse = derniere
+    .catch(() => undefined) // l'échec de la demande d'avant a déjà été dit
+    .then(() => window.pywebview?.api?.demander?.({ action, ...envoi }));
+  derniere = reponse;
+  return reponse as Promise<Messages[Action]["reponse"]>;
 }
