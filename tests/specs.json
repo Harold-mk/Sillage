@@ -11,5 +11,19 @@
     ],
     "exemples": 22,
     "integration": 7
+  },
+  "entreprises": {
+    "exigences": [
+      "ENT-01",
+      "ENT-03",
+      "ENT-04",
+      "ENT-05",
+      "ENT-06",
+      "ENT-07",
+      "ENT-10",
+      "SEC-04"
+    ],
+    "exemples": 66,
+    "integration": 10
   }
 }

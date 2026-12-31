@@ -5,11 +5,16 @@ python tests/hote.py <dossier> [--sombre]     la vraie fenêtre, pilotée par le
                                  [--panne-au-depart]   la liste se perd avant le premier écran
                                  [--fermee-apres 0.2]  la croix, 0,2 s après l'apparition
                                  [--webview2 "..."]    des options de plus pour WebView2
+                                 [--jour 2027-01-12]   la date que Sillage croit être
+                                 [--secondes 2]        le temps laissé à une lecture
 python tests/hote.py <dossier> --en-boucle    sans fenêtre : enregistre jusqu'à être tué
+python tests/hote.py <dossier> --importer <fichier>   sans fenêtre : importe ce fichier
+python tests/hote.py <dossier> --arret-au-geste 12    s'arrête net au 12e ordre donné à la base
 """
 
 import importlib
 import json
+import os
 import sqlite3
 import sys
 import threading
@@ -21,6 +26,7 @@ from typing import Any, Protocol, cast
 import webview
 
 from sillage import demarrage
+from sillage.socle import base as socle_base
 from sillage.socle import fenetre as cadre
 from sillage.socle.pont import Pont
 from sillage.socle.windows import Windows, bureau
@@ -28,6 +34,9 @@ from sillage.socle.windows import Windows, bureau
 SORTIE = sys.stdout
 RESEAU = {"socket.connect", "socket.bind", "socket.getaddrinfo", "socket.sendto"}
 CONNEXIONS: list[str] = []
+SITES: list[str] = []
+COPIES: list[str] = []
+CHOIX: dict[str, str] = {}  # le fichier que le test choisit dans les fenêtres de Windows
 FERMER = 0x10  # WM_CLOSE, ce que la croix envoie à la fenêtre
 
 
@@ -44,6 +53,18 @@ class WindowsDuTest(Windows):
         if "--sans-explorateur" in sys.argv:
             raise OSError
         super().ouvrir_dossier(dossier)
+
+    def ouvrir_site(self, adresse: str) -> None:
+        SITES.append(adresse)
+
+    def copier(self, texte: str) -> None:
+        COPIES.append(texte)
+
+    def choisir_fichier(self) -> Path | None:
+        return Path(CHOIX["ouvrir"]) if "ouvrir" in CHOIX else None
+
+    def choisir_ou_enregistrer(self, nom: str) -> Path | None:
+        return Path(CHOIX["enregistrer"], nom) if "enregistrer" in CHOIX else None
 
 
 class WebView2(Protocol):
@@ -150,7 +171,7 @@ def programmes(vue: WebView2) -> object:
 
 def fermer_apres(fenetre: webview.Window) -> None:
     numero = cadre.poignee(fenetre)
-    time.sleep(float(sys.argv[sys.argv.index("--fermee-apres") + 1]))
+    time.sleep(float(valeur("--fermee-apres")))
     bureau.PostMessageW(numero, FERMER, 0, 0)
 
 
@@ -184,6 +205,9 @@ def piloter(fenetre: webview.Window) -> None:
         "réduite": lambda: int(vars(fenetre)["native"].WindowState.value__) == 1,
         "rétrécir": retrecir,
         "connexions": lambda: CONNEXIONS,
+        "sites": lambda: SITES,
+        "copies": lambda: COPIES,
+        "choisira": lambda geste, chemin: CHOIX.update({geste: chemin}),
     }
     repondre("prête")
     for ligne in sys.stdin:
@@ -204,15 +228,57 @@ def enregistrer_en_boucle(dossier: Path) -> None:
         repondre([nom, reponse["etat"]])
 
 
+def importer(dossier: Path, fichier: str) -> None:
+    """Lit le fichier, prévient le test, puis importe : le test tue ce programme quand il veut."""
+    CHOIX["ouvrir"] = fichier
+    pont = demarrage.preparer(dossier, WindowsDuTest()).pont
+    pont.demander({"action": "ouvrir_import"})
+    page = pont.demander({"action": "choisir_fichier"})["page"]
+    while page["etape"] == "lecture":
+        time.sleep(0.02)
+        page = pont.demander({"action": "suivre_lecture"})["page"]
+    repondre(page["etape"])
+    debut = time.perf_counter()
+    page = pont.demander({"action": "importer"})["page"]
+    repondre([page["etape"], time.perf_counter() - debut])
+
+
+def s_arreter_au_geste(numero: int) -> None:
+    """Le programme meurt juste avant cet ordre, sans rien ranger, comme si on le tuait."""
+    connecter = vars(socle_base)["_connecter"]
+    gestes: list[str] = []
+
+    def compter(ordre: str) -> None:
+        gestes.append(ordre)
+        if len(gestes) == numero:
+            os._exit(9)
+
+    def connecter_et_compter(fichier: Path) -> sqlite3.Connection:
+        connexion: sqlite3.Connection = connecter(fichier)
+        connexion.set_trace_callback(compter)
+        return connexion
+
+    vars(socle_base)["_connecter"] = connecter_et_compter
+
+
+def valeur(option: str) -> str:
+    return sys.argv[sys.argv.index(option) + 1]
+
+
 if __name__ == "__main__":
     sys.stdout = sys.stderr
     sys.addaudithook(surveiller)
     if "--en-boucle" in sys.argv:
         enregistrer_en_boucle(Path(sys.argv[1]))
+    elif "--importer" in sys.argv:
+        importer(Path(sys.argv[1]), valeur("--importer"))
+    elif "--arret-au-geste" in sys.argv:
+        s_arreter_au_geste(int(valeur("--arret-au-geste")))
+        demarrage.preparer(Path(sys.argv[1]), WindowsDuTest()).fermer()
     else:
         if "--panne-au-depart" in sys.argv:
             perdre_la_liste(Path(sys.argv[1]))
         if "--webview2" in sys.argv:
-            donner_a_webview2(sys.argv[sys.argv.index("--webview2") + 1])
+            donner_a_webview2(valeur("--webview2"))
         suite = fermer_apres if "--fermee-apres" in sys.argv else piloter
         sys.exit(demarrage.principal([sys.argv[1]], WindowsDuTest(), quand_ouverte=suite))

@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,34 @@ from sillage.socle.windows import Windows
 
 RACINE = Path(__file__).resolve().parent.parent
 HOTE = RACINE / "tests" / "hote.py"
-TOUCHES = {"Tab": 9, "Enter": 13, "Escape": 27, " ": 32}
+TOUCHES = {"Tab": 9, "Enter": 13, "Escape": 27, " ": 32, "ArrowDown": 40, "ArrowUp": 38}
+TEXTES_SAISIS = [
+    "nom",
+    "taille",
+    "type",
+    "activite",
+    "actualite",
+    "technologies",
+    "site_web",
+    "page_carrieres",
+    "source",
+    "stagiaires",
+    "interet",
+    "groupe",
+    "siren",
+    "contact_nom",
+    "contact_fonction",
+    "contact_mail",
+    "contact_telephone",
+]
+Champ = str | bool | list[str]
+SAISIE_VIDE: dict[str, object] = {**dict.fromkeys(TEXTES_SAISIS, ""), "domaines": []}
+SANS_FILTRE: dict[str, object] = {
+    "recherche": "",
+    **{groupe: [] for groupe in ("tailles", "types", "domaines", "sources")},
+    "a_completer": False,
+    "page": 1,
+}
 
 
 class FauxWindows(Windows):
@@ -29,6 +57,10 @@ class FauxWindows(Windows):
         self.webview2 = webview2
         self.messages: list[str] = []
         self.dossiers_ouverts: list[Path] = []
+        self.sites_ouverts: list[str] = []
+        self.copies: list[str] = []
+        self.a_ouvrir: Path | None = None  # le fichier que l'utilisateur choisira
+        self.a_enregistrer: Path | None = None  # l'endroit qu'il choisira
 
     def en_sombre(self) -> bool:
         return self.sombre
@@ -42,6 +74,18 @@ class FauxWindows(Windows):
     def ouvrir_dossier(self, dossier: Path) -> None:
         self.dossiers_ouverts.append(dossier)
 
+    def ouvrir_site(self, adresse: str) -> None:
+        self.sites_ouverts.append(adresse)
+
+    def copier(self, texte: str) -> None:
+        self.copies.append(texte)
+
+    def choisir_fichier(self) -> Path | None:
+        return self.a_ouvrir
+
+    def choisir_ou_enregistrer(self, nom: str) -> Path | None:
+        return self.a_enregistrer / nom if self.a_enregistrer else None
+
 
 class Essai:
     """Sillage sans fenêtre : le test envoie les mêmes messages que l'écran."""
@@ -50,6 +94,7 @@ class Essai:
         self.dossier = dossier
         self.fichier = dossier / "sillage.db"
         self.windows = FauxWindows()
+        self.jour = date(2027, 1, 12)  # la date que Sillage croit être
         self._sillage: Sillage | None = None
 
     @property
@@ -66,6 +111,59 @@ class Essai:
 
     def noms(self) -> list[str]:
         return list(self.demander("ouvrir")["page"]["noms"])
+
+    def saisir(self, nom: str, **champs: Champ) -> dict[str, Any]:
+        """Enregistre une fiche comme le formulaire : les champs non cités sont vides."""
+        saisie = {**SAISIE_VIDE, "nom": nom, "autre": False, **champs}
+        return self.demander("enregistrer", **saisie)
+
+    def ajouter(self, nom: str, **champs: Champ) -> int:
+        """Ajoute une fiche, et rend son numéro."""
+        assert self.saisir(nom, **champs)["etat"] == "enregistree"
+        return self.numero(nom)
+
+    def modifier(self, ancien: str, **champs: Champ) -> dict[str, Any]:
+        """Ouvre le formulaire de cette fiche, change ces champs, et enregistre."""
+        numero = self.numero(ancien)
+        page = self.demander("commencer_modification", numero=numero)["page"]
+        saisie = {**page["saisie"], "autre": False, **champs}
+        return self.demander("modifier", numero=numero, **saisie)
+
+    def lister(self, **criteres: object) -> dict[str, Any]:
+        page: dict[str, Any] = self.demander("lister", **{**SANS_FILTRE, **criteres})["page"]
+        return page
+
+    def numero(self, nom: str) -> int:
+        page = self.lister(recherche=nom)
+        numero: int = page["numeros"][page["noms"].index(nom)]
+        return numero
+
+    def fiche(self, nom: str) -> dict[str, Any]:
+        page: dict[str, Any] = self.demander("ouvrir_fiche", numero=self.numero(nom))["page"]
+        return page
+
+    def domaines(self) -> dict[str, int]:
+        """Les domaines proposés dans les filtres, avec leur numéro."""
+        [groupe] = [g for g in self.lister()["filtres"] if g["cle"] == "domaines"]
+        return {option["texte"]: option["valeur"] for option in groupe["options"]}
+
+    def apercu(self, fichier: Path) -> dict[str, Any]:
+        """Choisit ce fichier, attend la fin de la lecture, et rend la page affichée."""
+        self.demander("ouvrir_import")
+        self.windows.a_ouvrir = fichier
+        page: dict[str, Any] = self.demander("choisir_fichier")["page"]
+        fin = time.monotonic() + 40
+        while page["etape"] == "lecture":
+            assert time.monotonic() < fin, "la lecture ne finit jamais"
+            time.sleep(0.02)
+            page = self.demander("suivre_lecture")["page"]
+        return page
+
+    def importer(self, fichier: Path) -> dict[str, Any]:
+        """Lit ce fichier, puis accepte l'aperçu."""
+        assert self.apercu(fichier)["etape"] == "apercu"
+        page: dict[str, Any] = self.demander("importer")["page"]
+        return page
 
     def fermer(self) -> None:
         if self._sillage is not None:
@@ -175,19 +273,49 @@ class Fenetre:
         self.outil("Input.dispatchKeyEvent", **commun, **appui)
         self.outil("Input.dispatchKeyEvent", **commun, type="keyUp")
 
-    def aller_a(self, nom: str) -> None:
+    def aller_a(self, nom: str, touches: int = 12) -> None:
         """Avance avec Tab jusqu'à l'élément qui porte ce nom, comme au clavier."""
         actif = "(e => e.getAttribute('aria-label') || e.innerText || '')(document.activeElement)"
-        for _ in range(12):
+        for _ in range(touches):
             if self.lire(actif, str).strip() == nom:
                 return
             self.touche("Tab")
         pytest.fail(f"« {nom} » ne s'atteint pas au clavier")
 
-    def cliquer(self, nom: str) -> None:
+    def cliquer(self, nom: str, dans: str = "body") -> None:
         """Un vrai clic de souris au milieu de l'élément qui porte ce nom."""
-        self.attendre(lambda: self.ordre("js", place(nom)), f"« {nom} »")
-        x, y = self.lire(place(nom), list)
+        self._cliquer_sur(place(nom, dans), nom)
+
+    def choisir(self, champ: str, *valeurs: str) -> None:
+        """Ouvre le menu de ce champ, puis clique sur chaque valeur."""
+        debut = json.dumps(champ)
+        self._cliquer_sur(
+            milieu("[aria-haspopup]", f"x.innerText.trim().startsWith({debut})"), champ
+        )
+        for valeur in valeurs:
+            self.cliquer(valeur, dans="[role=menu]")
+
+    def remplir(self, champ: str, texte: str, dans: str = "main") -> None:
+        """Remplace ce qui est écrit dans le champ qui porte ce nom."""
+        self.attendre(lambda: self.ordre("js", f"!!{saisie(champ, dans)}"), f"le champ « {champ} »")
+        self.ordre("js", f"(e => {{ e.focus(); e.select(); }})({saisie(champ, dans)})")
+        if texte:
+            self.taper(texte)
+        else:
+            self.outil(
+                "Input.dispatchKeyEvent",
+                type="keyDown",
+                key="Delete",
+                code="Delete",
+                windowsVirtualKeyCode=46,
+            )
+
+    def valeur(self, champ: str, dans: str = "main") -> str:
+        return self.lire(f"{saisie(champ, dans)}.value", str)
+
+    def _cliquer_sur(self, ou: str, nom: str) -> None:
+        self.attendre(lambda: self.ordre("js", ou), f"« {nom} »")
+        x, y = self.lire(ou, list)
         for genre in ("mousePressed", "mouseReleased"):
             self.outil(
                 "Input.dispatchMouseEvent", type=genre, x=x, y=y, button="left", clickCount=1
@@ -227,13 +355,32 @@ def lancer_seul(dossier: Path, *options: str, **variables: str) -> tuple[int, li
     return fini.returncode, [" ".join(ligne.split()) for ligne in lignes if ligne != "prête"]
 
 
-def place(nom: str) -> str:
+def place(nom: str, dans: str = "body") -> str:
     """Le code qui donne le milieu d'un bouton ou d'un lien, ou rien s'il n'est pas à l'écran."""
+    condition = f"(x.getAttribute('aria-label') || x.innerText).trim() === {json.dumps(nom)}"
+    return milieu(f":is({dans}) :is(button, a)", condition)
+
+
+def milieu(quoi: str, condition: str) -> str:
+    """Le milieu du premier élément qui convient, amené à l'écran s'il en était sorti."""
     return (
-        "(() => { const e = [...document.querySelectorAll('button, a')].find((x) =>"
-        f" (x.getAttribute('aria-label') || x.innerText).trim() === {json.dumps(nom)});"
-        " if (!e) return null; const r = e.getBoundingClientRect();"
+        f"(() => {{ const e = [...document.querySelectorAll({json.dumps(quoi)})]"
+        f".find((x) => x.getClientRects().length && {condition});"
+        " if (!e) return null; let r = e.getBoundingClientRect();"
+        " if (r.top < 0 || r.bottom > innerHeight - 90) {"
+        " e.scrollIntoView({ block: 'center' }); r = e.getBoundingClientRect(); }"
         " return [r.x + r.width / 2, r.y + r.height / 2]; })()"
+    )
+
+
+def saisie(champ: str, dans: str) -> str:
+    """Le champ de texte qui porte ce nom, par son étiquette ou par son nom accessible."""
+    nom = json.dumps(champ)
+    champs = json.dumps(f":is({dans}) :is(input, textarea)")
+    return (
+        f"[...document.querySelectorAll({champs})].find((x) =>"
+        f" x.getAttribute('aria-label') === {nom}"
+        f" || x.closest('label')?.innerText.trim() === {nom})"
     )
 
 
