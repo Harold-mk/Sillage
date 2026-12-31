@@ -15,6 +15,10 @@ class Fait(StrEnum):
     OUVERTURE = "ouverture"
     DONNEES_REFUSEES = "données refusées"
     ENTREPRISE_CREEE = "entreprise créée"
+    ENTREPRISE_MODIFIEE = "entreprise modifiée"
+    ENTREPRISE_SUPPRIMEE = "entreprise supprimée"
+    CONTACT_ENREGISTRE = "contact enregistré"
+    CONTACT_SUPPRIME = "contact supprimé"
     ECRITURE_REFUSEE = "écriture refusée"
     ERREUR_IMPREVUE = "erreur imprévue"
 
