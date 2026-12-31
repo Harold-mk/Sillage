@@ -38,7 +38,7 @@ body {
     "Segoe UI",
     sans-serif;
 }
-.page :is(button, input) {
+.page :is(button, input, textarea) {
   font: inherit;
   color: inherit;
 }
@@ -50,13 +50,19 @@ body {
   padding: 0;
   list-style: none;
 }
-.page :is(button, input):focus-visible {
+.page :is(button, input, textarea):focus-visible {
   outline: 2px solid var(--encre);
   outline-offset: 2px;
 }
-.page :is(.bloc, .avis) button:focus-visible {
+.page :is(.bloc, .avis, .deroulant) :is(button, input):focus-visible {
   outline-color: var(--sur-bloc);
-  outline-offset: 2px;
+}
+.page .deroulant :is(button, input):focus-visible {
+  outline-offset: -3px;
+}
+.page ::placeholder {
+  color: var(--gris);
+  opacity: 1;
 }
 main {
   flex: 1;
@@ -144,7 +150,7 @@ main {
   margin-top: var(--haut-titre);
 }
 .retour + .entete {
-  margin-top: var(--espace-24);
+  margin-top: var(--sous-retour);
 }
 .titre {
   max-width: var(--largeur-titre);
@@ -230,6 +236,14 @@ main {
 .page .bouton-discret:hover {
   background: var(--bloc-survol);
 }
+.page .bouton-icone {
+  justify-content: center;
+  width: var(--hauteur-courante);
+  padding: 0;
+}
+.signe {
+  flex: none;
+}
 .page .retour {
   align-self: flex-start;
   display: flex;
@@ -284,7 +298,10 @@ main {
   border-radius: 2px;
   background: var(--accent-bloc);
 }
-.bloc > .bouton {
+.gestes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-8);
   margin-top: var(--retrait-bouton);
 }
 .avis {
@@ -294,7 +311,7 @@ main {
   align-self: center;
   display: flex;
   align-items: center;
-  gap: var(--espace-16);
+  gap: var(--espace-4);
   margin-top: var(--espace-24);
   padding: var(--espace-4) var(--espace-8) var(--espace-4) var(--espace-24);
   border-radius: var(--arrondi-panneau);
@@ -303,6 +320,7 @@ main {
   color: var(--sur-bloc);
 }
 .avis > span {
+  margin-right: var(--espace-12);
   overflow-wrap: anywhere;
 }
 
@@ -353,30 +371,61 @@ main {
   flex: 1.85 1 var(--largeur-saisie);
   min-width: 0;
 }
-.colonnes > .bloc {
+.colonnes > .etroite {
   flex: 1.05 1 var(--largeur-carte);
-  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ecart-pile);
+  min-width: 0;
 }
 .section {
   font-size: var(--texte-section);
   font-weight: 500;
   line-height: 1.2;
 }
+.champs + .section {
+  margin-top: var(--espace-44);
+}
+.champs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ecart-champs);
+  margin-top: var(--espace-16);
+}
 .champ {
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: var(--largeur-libelle) minmax(0, 1fr);
   align-items: center;
   gap: var(--espace-16);
+  width: 100%;
   min-height: var(--hauteur-champ);
-  margin-top: var(--espace-16);
   padding: 0 var(--espace-24);
+  border: 0;
   border-radius: var(--arrondi-carte);
   background: var(--panneau);
+  text-align: left;
 }
-.champ:hover {
+.page :is(.champ-court, .texte-long) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--hauteur-principale);
+  padding: 0 var(--retrait-rangee);
+  border: 0;
+  border-radius: var(--arrondi-case);
+  background: var(--panneau);
+}
+.page .texte-long {
+  display: block;
+  padding: var(--marge-texte-long);
+  border-radius: var(--arrondi-carte);
+  line-height: 1.55;
+  resize: vertical;
+}
+.page :is(.champ, .champ-court, .texte-long):hover {
   background: var(--survol);
 }
-.champ:focus-within {
+label.champ:focus-within {
   outline: 2px solid var(--encre);
   outline-offset: 2px;
 }
@@ -389,10 +438,113 @@ main {
   background: none;
   font-size: var(--texte-ligne);
 }
+.champ > .valeur {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-12);
+  min-width: 0;
+  padding: var(--espace-8) 0;
+  font-size: var(--texte-ligne);
+  overflow-wrap: anywhere;
+}
+.valeur > span {
+  min-width: 0;
+}
+.page .aide {
+  margin-top: var(--espace-12);
+  padding-left: var(--retrait-rangee);
+  color: var(--gris);
+  line-height: 1.5;
+}
+.page .large > .aide {
+  padding-left: var(--espace-24);
+}
+.page .deplier {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-12);
+  height: var(--hauteur-principale);
+  margin-top: var(--espace-32);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--texte-section);
+}
+
+/* le menu qui s'ouvre sous un champ ou un bouton */
+.deroule {
+  position: relative;
+}
+.deroulant {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 6;
+  top: var(--sous-champ);
+  right: 0;
+  width: var(--largeur-menu-choix);
+  max-height: var(--hauteur-menu);
+  padding: var(--espace-8);
+  overflow-y: auto;
+  border-radius: var(--arrondi-carte);
+  background: var(--menu);
+  box-shadow: var(--ombre-menu);
+  color: var(--sur-bloc);
+}
+.deroulant.large {
+  width: var(--largeur-menu-large);
+}
+.deroulant > .options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.page .deroulant [role^="menuitem"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espace-8);
+  width: 100%;
+  min-height: var(--hauteur-courante);
+  padding: var(--espace-4) var(--arrondi-case);
+  border: 0;
+  border-radius: var(--arrondi-case);
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.page .deroulant [role^="menuitem"]:hover {
+  background: var(--bloc-survol);
+}
+.nouveau {
+  display: flex;
+  gap: var(--espace-8);
+  margin-top: var(--espace-8);
+}
+.page .nouveau > input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: var(--hauteur-courante);
+  padding: 0 var(--espace-16);
+  border: 1px solid var(--bloc-bord);
+  border-radius: var(--arrondi-case);
+  background: transparent;
+}
+.page .nouveau ::placeholder {
+  color: var(--bloc-gris);
+}
+.page .nouveau > .bouton {
+  height: var(--hauteur-courante);
+}
+.deroulant > .alerte {
+  display: flex;
+  gap: var(--espace-12);
+  margin: var(--espace-8);
+}
 
 /* les mouvements, coupés si Windows demande moins d'animations */
 @media (prefers-reduced-motion: no-preference) {
-  .page :is(button, .champ) {
+  .page :is(button, .champ, .champ-court, .texte-long) {
     transition:
       background-color var(--duree-reponse),
       color var(--duree-reponse),
@@ -412,7 +564,7 @@ main {
   .titre > span {
     animation: parait 0.6s ease-out 0.24s backwards;
   }
-  .avis {
+  :is(.avis, .deroulant) {
     animation: leve var(--duree-ouverture) var(--courbe-douce);
   }
   .logo > path {

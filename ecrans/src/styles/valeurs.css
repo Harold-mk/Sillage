@@ -20,14 +20,19 @@
   --ecart-colonnes: clamp(36px, 4.6vw, 76px);
   --haut-titre: 124px;
   --haut-retour: 72px;
+  --sous-retour: 28px;
   --haut-corps: 64px;
   --marge-bloc: 26px 28px 28px;
   --marge-tableau: 8px 10px 10px;
   --retrait-rangee: 20px;
   --retrait-bouton: 22px;
+  --ecart-champs: 7px;
+  --ecart-pile: 40px;
+  --marge-texte-long: 18px 24px;
 
   --arrondi-panneau: 28px;
   --arrondi-carte: 20px;
+  --arrondi-case: 14px;
   --arrondi-rond: 999px;
 
   --hauteur-principale: 48px;
@@ -43,6 +48,10 @@
   --largeur-carte: 300px;
   --largeur-titre: 17.5em;
   --largeur-libelle: 148px;
+  --largeur-menu-choix: 262px;
+  --largeur-menu-large: 340px;
+  --hauteur-menu: 352px;
+  --sous-champ: 60px;
   --taille-logo: 34px;
   --taille-icone: 20px;
   --marge-logo: 7px 0 33px;
@@ -81,6 +90,7 @@
   --bloc: #262723;
   --bloc-survol: #464741;
   --bloc-gris: #c9cbc4;
+  --bloc-bord: #85867f;
   --sur-bloc: #ffffff;
   --accent-bloc: #8aa4ff;
   --menu: #2f302b;
@@ -113,6 +123,7 @@
   --accent: #86a0ff;
   --bloc: #31332d;
   --bloc-survol: #50524a;
+  --bloc-bord: #8d8f87;
   --menu: #3c3e37;
   --dessin-trait: #8c8e86;
   --dessin-fin: #5e6058;
