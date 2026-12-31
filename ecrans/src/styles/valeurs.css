@@ -1,7 +1,121 @@
+/* La source unique des couleurs, tailles, arrondis, ombres et durées (D-27). */
 :root {
-  --accent: #2f55d4;
-  --dessus: #fff;
+  --texte-titre: clamp(34px, 3.5vw, 52px);
+  --texte-bloc: 30px;
+  --texte-section: 19px;
+  --texte-ligne: 18px;
+  --texte-courant: 16.5px;
   --texte-note: 15px;
+
+  --espace-4: 4px;
+  --espace-8: 8px;
+  --espace-12: 12px;
+  --espace-16: 16px;
+  --espace-24: 24px;
+  --espace-32: 32px;
+  --espace-44: 44px;
+  --marge-page: 28px clamp(28px, 3.6vw, 60px) 28px 24px;
+  --bord-page: clamp(28px, 3.6vw, 60px);
+  --ecart-menu: clamp(20px, 2.6vw, 44px);
+  --ecart-colonnes: clamp(36px, 4.6vw, 76px);
+  --haut-titre: 124px;
+  --haut-retour: 72px;
+  --haut-corps: 64px;
+  --marge-bloc: 26px 28px 28px;
+  --marge-tableau: 8px 10px 10px;
+  --retrait-rangee: 20px;
+  --retrait-bouton: 22px;
+
+  --arrondi-panneau: 28px;
+  --arrondi-carte: 20px;
   --arrondi-rond: 999px;
-  --espace-2: 8px;
+
+  --hauteur-principale: 48px;
+  --hauteur-courante: 44px;
+  --hauteur-outil: 52px;
+  --hauteur-champ: 54px;
+  --hauteur-rangee: 66px;
+  --hauteur-degrade: 900px;
+  --hauteur-page: max(100vh, 640px);
+  --largeur-menu: 56px;
+  --largeur-bloc: 572px;
+  --largeur-saisie: 540px;
+  --largeur-carte: 300px;
+  --largeur-titre: 17.5em;
+  --largeur-libelle: 148px;
+  --taille-logo: 34px;
+  --taille-icone: 20px;
+  --marge-logo: 7px 0 33px;
+  --hauteur-mer: 32px;
+  --largeur-mer: 2640px;
+  --periode-mer: -240px;
+  --sous-titre-mer: -66px;
+  --sous-titre-dessin: -54px;
+  --largeur-dessin: 420px;
+  --fondu-dessin: linear-gradient(#000 89%, transparent 96%) no-clip;
+  --fondu-mer: linear-gradient(90deg, transparent 4%, #000 62%);
+  --monte-ville: 110px;
+
+  --duree-reponse: 0.2s;
+  --duree-ouverture: 0.22s;
+  --duree-arrivee: 0.56s;
+  --courbe-douce: cubic-bezier(0.2, 0.75, 0.2, 1);
+  --courbe-rebond: cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.page {
+  --encre: #1c1d1a;
+  --gris: #5b5d57;
+  --gris-titre: #62645e;
+  --fond-haut: #d9dad7;
+  --fond-milieu: #ebece9;
+  --fond-bas: #f3f3f1;
+  --panneau: rgba(255, 255, 255, 0.6);
+  --champ: rgba(255, 255, 255, 0.5);
+  --survol: rgba(255, 255, 255, 0.85);
+  --plein: #1c1d1a;
+  --plein-survol: #393a35;
+  --sur-plein: #ffffff;
+  --trait: rgba(28, 29, 26, 0.1);
+  --accent: #2f55d4;
+  --bloc: #262723;
+  --bloc-survol: #464741;
+  --bloc-gris: #c9cbc4;
+  --sur-bloc: #ffffff;
+  --accent-bloc: #8aa4ff;
+  --menu: #2f302b;
+  --blanc: #ffffff;
+  --blanc-survol: #e6e7e2;
+  --sur-blanc: #1c1d1a;
+  --dessin-trait: #74766f;
+  --dessin-fin: #a5a79f;
+  --dessin-plein: #f3f3f1;
+  --dessin-ombre: #e4e5e2;
+  --ombre-bloc: 0 14px 30px rgba(38, 39, 35, 0.2);
+  --ombre-menu: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 18px 40px rgba(38, 39, 35, 0.34);
+}
+
+.page[data-theme="sombre"] {
+  color-scheme: dark;
+  --encre: #f1f1ed;
+  --gris: #b0b2aa;
+  --gris-titre: #989a92;
+  --fond-haut: #121310;
+  --fond-milieu: #191a17;
+  --fond-bas: #1d1e1b;
+  --panneau: rgba(255, 255, 255, 0.06);
+  --champ: rgba(255, 255, 255, 0.07);
+  --survol: rgba(255, 255, 255, 0.11);
+  --plein: #f1f1ed;
+  --plein-survol: #ffffff;
+  --sur-plein: #1c1d1a;
+  --trait: rgba(255, 255, 255, 0.12);
+  --accent: #86a0ff;
+  --bloc: #31332d;
+  --bloc-survol: #50524a;
+  --menu: #3c3e37;
+  --dessin-trait: #8c8e86;
+  --dessin-fin: #5e6058;
+  --dessin-plein: #262823;
+  --dessin-ombre: #1e1f1c;
 }
