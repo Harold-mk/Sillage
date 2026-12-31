@@ -1,5 +1,7 @@
 """Le pont : la seule porte entre l'écran et Python, qui vérifie chaque message."""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -52,3 +54,21 @@ def test_une_erreur_imprevue_est_notee_puis_transmise(journal: Journal, tmp_path
         pont.demander({"action": "rater"})
     journal.close()
     assert "ZeroDivisionError" in (tmp_path / "journal.txt").read_text(encoding="utf-8")
+
+
+def test_deux_demandes_passent_l_une_apres_l_autre(journal: Journal) -> None:
+    """La base n'a qu'une connexion : deux demandes ensemble pourraient mélanger leurs écritures."""
+    ensemble = threading.Barrier(2)
+
+    def croiser() -> dict[str, object]:
+        try:
+            ensemble.wait(0.3)
+        except threading.BrokenBarrierError:
+            return {"croisees": False}
+        return {"croisees": True}
+
+    pont = Pont({"croiser": Action(croiser, {})}, journal)
+    with ThreadPoolExecutor(2) as fils:
+        reponses = list(fils.map(pont.demander, [{"action": "croiser"}] * 2))
+    journal.close()
+    assert reponses == [{"croisees": False}] * 2

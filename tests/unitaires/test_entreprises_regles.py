@@ -34,6 +34,7 @@ def test_un_nom_a_200_caracteres_au_plus() -> None:
         "Sasu Société Exemple",
         " Société  Exemple SARL",
         "Société Exemple SA",
+        " Société   Exemple ",  # pendant la frappe, sans forme juridique à retirer
     ],
 )
 def test_le_meme_nom_ecrit_autrement(saisie: str) -> None:

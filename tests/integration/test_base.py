@@ -41,3 +41,30 @@ def test_seul_un_refus_d_ecrire_se_dit_a_l_utilisateur(tmp_path: Path) -> None:
         with pytest.raises(sqlite3.OperationalError) as refus:
             connexion.execute("DELETE FROM reglage")
         assert base.ecriture_refusee(refus.value)
+
+
+@pytest.mark.exemple("socle-16")
+@pytest.mark.parametrize(
+    ("code", "refus"),
+    [
+        (sqlite3.SQLITE_FULL, True),
+        (sqlite3.SQLITE_READONLY, True),
+        (sqlite3.SQLITE_IOERR, True),
+        (sqlite3.SQLITE_IOERR_WRITE, True),  # un cas précis de l'erreur du disque
+        (sqlite3.SQLITE_CANTOPEN, True),
+        (sqlite3.SQLITE_BUSY, True),
+        (sqlite3.SQLITE_ERROR, False),
+        (sqlite3.SQLITE_CORRUPT, False),
+    ],
+)
+def test_chaque_refus_du_pc_se_reconnait(code: int, refus: bool) -> None:
+    erreur = sqlite3.OperationalError()
+    erreur.sqlite_errorcode = code
+    assert base.ecriture_refusee(erreur) is refus
+
+
+@pytest.mark.exigence("SAU-04")
+@pytest.mark.exemple("socle-17")
+def test_chaque_ecriture_est_forcee_sur_le_disque(tmp_path: Path) -> None:
+    with closing(base.ouvrir(tmp_path / "sillage.db")) as connexion:
+        assert connexion.execute("PRAGMA synchronous").fetchone() == (2,)  # 2 : FULL
