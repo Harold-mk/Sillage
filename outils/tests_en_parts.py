@@ -31,7 +31,8 @@ def principal() -> int:
             rendus = list(
                 equipe.map(lambda part: lancer(Path(dossier), *part), enumerate(partages))
             )
-        reunies = executer(["coverage", "combine", dossier])
+        mesures = str(RACINE / ".coverage")
+        reunies = executer(["coverage", "combine", dossier], COVERAGE_FILE=mesures)
     rates = [rendu.stdout + rendu.stderr for rendu in [*rendus, reunies] if rendu.returncode]
     print(*rates, sep="\n")
     noms = [ligne for rate in rates for ligne in rate.splitlines() if ligne.startswith("FAILED")]

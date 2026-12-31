@@ -17,6 +17,8 @@ def projet(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(tests_en_parts, "RACINE", tmp_path)
     monkeypatch.setattr(tests_en_parts, "PAR_PART_AU_MOINS", 2)
     monkeypatch.setattr(tests_en_parts, "coeurs", lambda: 6)
+    # Ce test tourne lui-même dans une part : ses mesures ne vont pas dans celles de la part.
+    monkeypatch.setenv("COVERAGE_FILE", str(tmp_path / "part" / ".coverage.7"))
     return tmp_path
 
 
