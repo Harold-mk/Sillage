@@ -15,7 +15,7 @@ from sillage.socle import base, fenetre
 from sillage.socle.apparence import Apparence
 from sillage.socle.journal import Fait, Journal
 from sillage.socle.pont import Action, Pont
-from sillage.socle.windows import SignalDeRetour, Windows, ramener_devant
+from sillage.socle.windows import SignalDeRetour, Windows, ramener_devant, se_presenter
 
 SANS_WEBVIEW2 = (
     "Il manque WebView2, le composant de Microsoft qui affiche les pages de Sillage.\n"
@@ -120,6 +120,7 @@ def principal(
         signal.ecouter(lambda: ramener_devant(fenetre.poignee(ouverte)))
         quand_ouverte(ouverte)
 
+    se_presenter()
     sillage = preparer(dossier, windows)
     try:
         fenetre.ouvrir(sillage.pont, sillage.apparence.theme, dossier, au_depart)

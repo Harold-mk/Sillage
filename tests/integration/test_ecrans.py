@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 import pytest
+
 from conftest import Essai, Fenetre
 
 Ouvrir = Callable[..., Fenetre]
@@ -18,7 +19,9 @@ def test_deux_envois_rapproches_n_enregistrent_qu_une_fois(ouvrir: Ouvrir, essai
     fenetre.taper("Société Exemple")
     fenetre.cliquer("C’en est une autre")
     fenetre.voir("Le nom suffit")
-    fenetre.ordre("js", "for (let i = 0; i < 3; i++) document.querySelector('form').requestSubmit()")
+    fenetre.ordre(
+        "js", "for (let i = 0; i < 3; i++) document.querySelector('form').requestSubmit()"
+    )
     fenetre.voir("rejoint ta liste.")
     fenetre.fermer()
     assert essai.noms() == ["Société Exemple", "Société Exemple"]

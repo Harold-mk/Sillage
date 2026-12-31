@@ -79,6 +79,11 @@ class SignalDeRetour:
         threading.Thread(target=attendre, daemon=True).start()
 
 
+def se_presenter() -> None:
+    """La barre des tâches montre l'icône de Sillage, et non celle de Python."""
+    explorateur.SetCurrentProcessExplicitAppUserModelID("Sillage")
+
+
 def ramener_devant(poignee: int) -> None:
     """Remet une fenêtre réduite à sa taille, puis la place devant les autres."""
     if bureau.IsIconic(poignee):
