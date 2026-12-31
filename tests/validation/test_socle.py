@@ -125,7 +125,7 @@ def test_l_alerte_revient_si_le_nom_change(ouvrir: Ouvrir, essai: Essai) -> None
     fenetre.voir("Déjà dans ta liste Société Exemple")
     fenetre.cliquer("C’en est une autre")
     fenetre.voir("Le nom suffit")
-    fenetre.ordre("js", "document.querySelector('input').select()")
+    fenetre.ordre("js", "document.querySelector('main form input').select()")
     fenetre.taper("ateliers morvane SAS")
     fenetre.touche("Enter")
     fenetre.voir("Déjà dans ta liste Ateliers Morvane")
@@ -243,7 +243,7 @@ def test_le_nom_reste_a_l_ecran_si_l_ecriture_est_refusee(ouvrir: Ouvrir, essai:
         fenetre.taper(MORVANE)
         fenetre.touche("Enter")
         fenetre.voir(REFUS)
-        assert fenetre.lire("document.querySelector('input').value", str) == MORVANE
+        assert fenetre.lire("document.querySelector('main form input').value", str) == MORVANE
         fenetre.fermer()
     finally:
         essai.fichier.chmod(0o600)
@@ -308,7 +308,7 @@ def test_un_enregistrement_echoue_sans_raison_prevue(ouvrir: Ouvrir, essai: Essa
     renommer(essai.fichier, "entreprise", "ailleurs")
     fenetre.touche("Enter")
     fenetre.voir(IMPREVU)
-    assert fenetre.lire("document.querySelector('input').value", str) == MORVANE
+    assert fenetre.lire("document.querySelector('main form input').value", str) == MORVANE
     renommer(essai.fichier, "ailleurs", "entreprise")
     fenetre.touche("Enter")
     fenetre.voir("Ateliers Morvane rejoint ta liste.")
