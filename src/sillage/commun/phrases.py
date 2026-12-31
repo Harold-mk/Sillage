@@ -19,6 +19,14 @@ MOIS = [
 ]
 
 
+EN_LETTRES = ("zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf")
+
+
+def en_lettres(valeur: int) -> str:
+    """« deux contacts », puis des chiffres à partir de 10."""
+    return EN_LETTRES[valeur] if valeur < len(EN_LETTRES) else nombre(valeur)
+
+
 def nombre(valeur: int) -> str:
     """« 1 500 », avec une espace qui ne se coupe pas en fin de ligne."""
     return f"{valeur:,}".replace(",", "\u202f")

@@ -41,6 +41,11 @@ def test_une_minuscule_sauf_pour_un_sigle(texte: str, attendu: str) -> None:
     assert phrases.minuscule(texte) == attendu
 
 
+@pytest.mark.exemple("entreprises-45")
+def test_un_petit_nombre_s_ecrit_en_lettres() -> None:
+    assert [phrases.en_lettres(valeur) for valeur in (2, 9, 10)] == ["deux", "neuf", "10"]
+
+
 @pytest.mark.exemple("entreprises-46")
 def test_un_texte_trop_long_s_abrege() -> None:
     assert phrases.abreger("Banque", 6) == "Banque"

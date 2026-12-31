@@ -1,12 +1,14 @@
 """Les fiches, leurs domaines et leurs contacts, rangés dans la base."""
 
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import replace
 from datetime import date
 
 from sillage.commun.noms import nom_de_recherche
-from sillage.entreprises.adaptateurs.ecriture import en_une_fois
+from sillage.entreprises.adaptateurs.ecriture import en_une_fois, lecture_d_ensemble
 from sillage.entreprises.cas_usage.fiche import Connue, ContactLu, FicheLue
+from sillage.entreprises.cas_usage.importation import Plan
 from sillage.entreprises.regles.fiche import Contact, Fiche
 from sillage.socle.journal import Fait, Journal
 
@@ -81,14 +83,30 @@ class FichesSqlite:
 
     def ajouter(self, nouvelle: Fiche, contact: Contact | None) -> int:
         with en_une_fois(self._base, self._journal):
-            numero = self.inserer(nouvelle, contact)
+            contacts = (ContactLu(0, contact),) if contact else ()
+            numero = self._ranger(FicheLue(0, nouvelle, contacts))
         self._journal.noter(Fait.ENTREPRISE_CREEE, numero=numero)
         return numero
 
     def modifier(self, lue: FicheLue, contact: Contact | None) -> None:
         with en_une_fois(self._base, self._journal):
-            self.remplir(lue, contact)
+            self._remplir(lue)
+            if contact:
+                self._inserer_contact(lue.numero, contact)
         self._journal.noter(Fait.ENTREPRISE_MODIFIEE, numero=lue.numero)
+
+    def parcourir(self, prevoir: Callable[[], Plan]) -> Plan:
+        with lecture_d_ensemble(self._base):
+            return prevoir()
+
+    def importer(self, prevoir: Callable[[], Plan]) -> Plan:
+        with en_une_fois(self._base, self._journal):
+            plan = prevoir()
+            for retenue in plan.retenues:
+                if retenue.ajouts or not retenue.fiche.numero:
+                    self._ranger(retenue.fiche)
+        self._journal.noter(Fait.FICHIER_IMPORTE)
+        return plan
 
     def noter(self, numero: int, notes: str) -> None:
         """Sans ligne au journal : une note s'enregistre à chaque touche."""
@@ -111,13 +129,9 @@ class FichesSqlite:
 
     def modifier_contact(self, numero: int, contact: Contact) -> int:
         with en_une_fois(self._base, self._journal):
-            [(entreprise,)] = self._base.execute(
-                "UPDATE contact SET nom = ?, fonction = ?, mail = ?, telephone = ? WHERE id = ?"
-                " RETURNING entreprise_id",
-                (*_du_contact(contact), numero),
-            ).fetchall()
+            entreprise = self._changer_contact(numero, contact)
         self._journal.noter(Fait.CONTACT_ENREGISTRE, numero=numero)
-        return int(entreprise)
+        return entreprise
 
     def supprimer_contact(self, numero: int) -> int:
         with en_une_fois(self._base, self._journal):
@@ -127,23 +141,28 @@ class FichesSqlite:
         self._journal.noter(Fait.CONTACT_SUPPRIME, numero=numero)
         return int(entreprise)
 
-    def inserer(self, nouvelle: Fiche, contact: Contact | None) -> int:
-        """À appeler pendant un enregistrement : une ligne nue, remplie comme une modification."""
-        numero: int = self._base.execute(
-            "INSERT INTO entreprise (nom, nom_recherche) VALUES (?, '') RETURNING id",
-            (nouvelle.nom,),
-        ).fetchone()[0]
-        self.remplir(FicheLue(numero, nouvelle), contact)
+    def _ranger(self, lue: FicheLue) -> int:
+        """La fiche entière et ses contacts. Un numéro 0 veut dire qu'ils sont nouveaux."""
+        numero: int = (
+            lue.numero
+            or self._base.execute(
+                "INSERT INTO entreprise (nom, nom_recherche) VALUES (?, '') RETURNING id",
+                (lue.fiche.nom,),
+            ).fetchone()[0]
+        )
+        self._remplir(replace(lue, numero=numero))
+        for lu in lue.contacts:
+            if lu.numero:
+                self._changer_contact(lu.numero, lu.contact)
+            else:
+                self._inserer_contact(numero, lu.contact)
         return numero
 
-    def remplir(self, lue: FicheLue, contact: Contact | None) -> None:
-        """À appeler pendant un enregistrement : la fiche entière, et un contact de plus."""
+    def _remplir(self, lue: FicheLue) -> None:
         self._base.execute(
             REMPLIR, (*_de_la_fiche(lue), nom_de_recherche(lue.fiche.nom), lue.numero)
         )
         self._rattacher(lue.numero, lue.fiche.domaines)
-        if contact:
-            self._inserer_contact(lue.numero, contact)
 
     def _rattacher(self, numero: int, domaines: Iterable[str]) -> None:
         """Un domaine nouveau naît avec la première fiche qui le porte."""
@@ -161,6 +180,14 @@ class FichesSqlite:
             " VALUES (?, ?, ?, ?, ?)",
             (*_du_contact(contact), entreprise),
         ).lastrowid
+
+    def _changer_contact(self, numero: int, contact: Contact) -> int:
+        [(entreprise,)] = self._base.execute(
+            "UPDATE contact SET nom = ?, fonction = ?, mail = ?, telephone = ? WHERE id = ?"
+            " RETURNING entreprise_id",
+            (*_du_contact(contact), numero),
+        ).fetchall()
+        return int(entreprise)
 
     def _contacts(self, entreprise: int) -> tuple[ContactLu, ...]:
         lignes = self._base.execute(

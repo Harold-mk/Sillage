@@ -23,3 +23,13 @@ def en_une_fois(base: sqlite3.Connection, journal: Journal) -> Iterator[None]:
             journal.noter(Fait.ECRITURE_REFUSEE, erreur=erreur)
             raise EcritureRefuseeError from erreur
         raise
+
+
+@contextmanager
+def lecture_d_ensemble(base: sqlite3.Connection) -> Iterator[None]:
+    """Beaucoup de questions à la suite : la base ne se rouvre pas à chacune."""
+    base.execute("BEGIN")
+    try:
+        yield
+    finally:
+        base.execute("ROLLBACK")  # rien n'a été écrit

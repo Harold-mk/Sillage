@@ -14,8 +14,10 @@ from sillage.entreprises.adaptateurs.liste import ListeSqlite
 from sillage.entreprises.cas_usage import fiche as gestes
 from sillage.entreprises.cas_usage.domaines import Changements
 from sillage.entreprises.cas_usage.fiche import Connue, Enregistree, Refusee
+from sillage.entreprises.cas_usage.importation import Plan, apercevoir, importer
 from sillage.entreprises.regles.fiche import Contact, Fiche
 from sillage.entreprises.regles.liste import Domaine, Entreprise
+from sillage.entreprises.regles.tableau import Ligne
 from sillage.socle import base
 from sillage.socle.journal import Journal
 
@@ -178,6 +180,51 @@ def test_un_refus_du_pc_annule_tout(fiches: FichesSqlite, connexion: sqlite3.Con
         "SELECT (SELECT count(*) FROM entreprise), (SELECT count(*) FROM contact)"
     ).fetchone()
     assert comptees == (reussies, reussies)
+
+
+@pytest.mark.exigence("ENT-07")
+@pytest.mark.exemple("entreprises-41")
+@pytest.mark.exemple("entreprises-42")
+def test_un_import_se_range_comme_il_a_ete_prevu(fiches: FichesSqlite, tmp_path: Path) -> None:
+    connue = ajouter(fiches, EXEMPLE, replace(SACHA, telephone=""))
+    noa, jour = Contact("Noa Modèle"), date(2027, 1, 12)
+    nouvelle = replace(COMPLETE, domaines=("Énergie", "Mer"))
+    lignes = [
+        Ligne(2, replace(EXEMPLE, type="PME"), SACHA),
+        Ligne(3, EXEMPLE, noa),
+        Ligne(4, nouvelle, noa),
+        Ligne(5, Fiche("Ateliers Morvane"), PERSONNE),
+    ]
+    prevu = apercevoir(fiches, lignes, jour)
+    assert fiches.connues("ateliers morvane") == [], "un aperçu n'enregistre rien"
+    assert importer(fiches, lignes, jour) == prevu
+    lue = fiches.lire(connue)
+    assert (lue.fiche.type, [lu.contact for lu in lue.contacts]) == ("PME", [SACHA, noa])
+    assert (lue.importee_le, lue.a_completer) == (None, False)
+    rangees = [fiches.lire(fiches.connues(nom)[0].numero) for nom in ("energies laureane",)]
+    [morvane] = fiches.connues("ateliers morvane")
+    rangees.append(fiches.lire(morvane.numero))
+    assert [lue.fiche for lue in rangees] == [nouvelle, Fiche("Ateliers Morvane")]
+    assert [(lue.importee_le, lue.a_completer) for lue in rangees] == [(jour, False), (jour, True)]
+    encore = importer(fiches, lignes, jour)
+    assert isinstance(encore, Plan)
+    assert (encore.nouvelles, {retenue.ajouts for retenue in encore.connues}) == ((), {()})
+    journal = (tmp_path / "journal.txt").read_text(encoding="utf-8")
+    assert journal.count("fichier importé") == 2
+    assert "Morvane" not in journal
+
+
+@pytest.mark.exigence("ENT-05")
+@pytest.mark.exemple("entreprises-63")
+def test_un_import_refuse_par_le_pc_ne_laisse_rien(
+    fiches: FichesSqlite, connexion: sqlite3.Connection
+) -> None:
+    pages = connexion.execute("PRAGMA page_count").fetchone()[0]
+    connexion.execute(f"PRAGMA max_page_count = {pages + 5}")
+    lignes = [Ligne(rang, Fiche(f"Atelier {rang}", notes="a" * 900), SACHA) for rang in range(99)]
+    assert importer(fiches, lignes, date(2027, 1, 12)) == Refusee(gestes.PC_REFUSE)
+    comptees = "SELECT (SELECT count(*) FROM entreprise), (SELECT count(*) FROM contact)"
+    assert connexion.execute(comptees).fetchone() == (0, 0)
 
 
 def test_un_nom_piege_reste_du_texte(fiches: FichesSqlite) -> None:

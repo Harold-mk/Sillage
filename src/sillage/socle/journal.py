@@ -20,6 +20,7 @@ class Fait(StrEnum):
     CONTACT_ENREGISTRE = "contact enregistré"
     CONTACT_SUPPRIME = "contact supprimé"
     DOMAINES_MODIFIES = "domaines modifiés"
+    FICHIER_IMPORTE = "fichier importé"
     ECRITURE_REFUSEE = "écriture refusée"
     ERREUR_IMPREVUE = "erreur imprévue"
 
