@@ -8,8 +8,8 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from conftest import Essai, FauxWindows, Fenetre, confirmees, en_boucle
 
+from conftest import Essai, FauxWindows, Fenetre, confirmees, en_boucle
 from sillage import demarrage
 
 Ouvrir = Callable[..., Fenetre]

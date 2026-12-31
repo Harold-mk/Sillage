@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
 from conftest import Essai, Fenetre, confirmees, en_boucle
 
 Ouvrir = Callable[..., Fenetre]

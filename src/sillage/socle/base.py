@@ -28,6 +28,7 @@ def ouvrir(fichier: Path) -> sqlite3.Connection:
         _creer(fichier)
     base = _connecter(fichier)
     try:
+        base.execute("PRAGMA synchronous = FULL")  # chaque écriture est sur le disque (SAU-04)
         _verifier(base)
     except sqlite3.DatabaseError as erreur:
         base.close()
@@ -44,10 +45,8 @@ def ecriture_refusee(erreur: sqlite3.OperationalError) -> bool:
 
 
 def _connecter(fichier: Path) -> sqlite3.Connection:
-    """Chaque écriture est sur le disque avant de rendre la main. Le pont évite les croisements."""
-    base = sqlite3.connect(fichier, autocommit=True, check_same_thread=False)
-    base.execute("PRAGMA synchronous = FULL")
-    return base
+    """La fenêtre répond depuis plusieurs fils : le pont les fait passer un par un."""
+    return sqlite3.connect(fichier, autocommit=True, check_same_thread=False)
 
 
 def _creer(fichier: Path) -> None:
