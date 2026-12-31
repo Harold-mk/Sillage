@@ -3,11 +3,13 @@ import { Bloc } from "../composants/Bloc";
 import { ChampChoix, ChampCourt, ChampTexte, TexteLong } from "../composants/Champ";
 import { ChampDomaines } from "../composants/ChampDomaines";
 import { EnTete } from "../composants/EnTete";
+import { Retour } from "../composants/Retour";
 import { Signe } from "../composants/Signes";
 import { Immeuble } from "../dessins/Immeuble";
 import {
   type Connue,
   demander,
+  type PageFiche,
   type PageListe,
   type PageSaisie,
   type Refus,
@@ -19,7 +21,8 @@ type Props = {
   page: PageSaisie;
   changer: (champs: Partial<Saisies>) => void;
   abandonner: () => void;
-  terminer: (page: PageListe, note: string) => void;
+  terminer: (page: PageListe | PageFiche, note: string) => void;
+  ouvrirConnue: (nom: string) => void;
   essayer: (geste: () => Promise<void>) => Promise<void>;
   avis: ReactNode;
 };
@@ -34,24 +37,28 @@ const RESTE: (keyof Textes)[] = [
   "siren",
 ];
 
-export function Saisie({ page, changer, abandonner, terminer, essayer, avis }: Props) {
-  const { saisie, choix } = page;
+export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...reste }: Props) {
+  const { essayer, avis } = reste;
+  const { numero, saisie, choix } = page;
+  const { nom } = saisie;
   const enCours = useRef(false);
   const [connue, setConnue] = useState<Connue>({ connue: null });
   const [autre, setAutre] = useState(false);
   const [refus, setRefus] = useState<Refus>();
-  const [ouvert, setOuvert] = useState(RESTE.some((champ) => saisie[champ]));
+  const [ouvert, setOuvert] = useState(!page.contact || RESTE.some((champ) => saisie[champ]));
 
   useEffect(() => {
     let perime = false; // une réponse en retard ne parle plus du nom affiché
     // Un échec ne dit rien ici : Sillage refait la recherche à l'enregistrement.
-    demander("verifier_nom", { nom: saisie.nom })
-      .catch(() => ({ connue: null }))
-      .then((trouvee) => perime || setConnue(trouvee));
+    const recherche =
+      numero === null
+        ? demander("verifier_nom", { nom })
+        : demander("verifier_renommage", { numero, nom });
+    recherche.catch(() => ({ connue: null })).then((trouvee) => perime || setConnue(trouvee));
     return () => {
       perime = true;
     };
-  }, [saisie.nom]);
+  }, [numero, nom]);
   useEffect(() => {
     if (refus?.champ) document.getElementById(refus.champ)?.focus();
   }, [refus]);
@@ -61,7 +68,9 @@ export function Saisie({ page, changer, abandonner, terminer, essayer, avis }: P
     if (enCours.current) return;
     enCours.current = true;
     await essayer(async () => {
-      const reponse = await demander("enregistrer", { ...saisie, autre });
+      const reponse = await (numero === null
+        ? demander("enregistrer", { ...saisie, autre })
+        : demander("modifier", { numero, ...saisie, autre }));
       if (reponse.etat === "enregistree") return terminer(reponse.page, reponse.note);
       if (reponse.etat === "connue") return setConnue(reponse);
       setOuvert((avant) => avant || RESTE.some((champ) => champ === reponse.champ));
@@ -92,10 +101,7 @@ export function Saisie({ page, changer, abandonner, terminer, essayer, avis }: P
   const alerte = autre ? null : connue.connue;
   return (
     <main>
-      <button type="button" className="retour" onClick={abandonner}>
-        <Signe nom="retour" />
-        Entreprises
-      </button>
+      <Retour revenir={abandonner} />
       <EnTete
         titre={page.titre}
         suite={alerte ? "Tu la connais déjà." : page.suite}
@@ -184,7 +190,14 @@ export function Saisie({ page, changer, abandonner, terminer, essayer, avis }: P
               texte="Sa fiche existe déjà."
               role="alert"
             >
-              <button type="button" className="bouton bouton-blanc" onClick={confirmerAutre}>
+              <button
+                type="button"
+                className="bouton bouton-blanc"
+                onClick={() => ouvrirConnue(nom)}
+              >
+                Ouvrir sa fiche
+              </button>
+              <button type="button" className="bouton bouton-discret" onClick={confirmerAutre}>
                 C’en est une autre
               </button>
             </Bloc>
@@ -199,6 +212,11 @@ export function Saisie({ page, changer, abandonner, terminer, essayer, avis }: P
               <button type="submit" className="bouton bouton-blanc">
                 Enregistrer
               </button>
+              {page.second && (
+                <button type="button" className="bouton bouton-discret" onClick={abandonner}>
+                  {page.second}
+                </button>
+              )}
             </Bloc>
           )}
           {page.contact && !alerte && (
