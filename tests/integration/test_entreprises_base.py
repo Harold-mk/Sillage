@@ -1,16 +1,43 @@
-"""Enregistrer et lister des entreprises, avec la vraie base."""
+"""Ranger des fiches et des contacts, avec la vraie base."""
 
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 import pytest
 
-from sillage.entreprises import cas_usage
-from sillage.entreprises.adaptateurs import EntreprisesSqlite
+from sillage.entreprises.adaptateurs.fiches import FichesSqlite
+from sillage.entreprises.adaptateurs.liste import ListeSqlite
+from sillage.entreprises.cas_usage import fiche as gestes
+from sillage.entreprises.cas_usage.fiche import Connue, Enregistree, Refusee
+from sillage.entreprises.cas_usage.liste import Entreprise, lister
+from sillage.entreprises.regles.fiche import Contact, Fiche
 from sillage.socle import base
 from sillage.socle.journal import Journal
+
+EXEMPLE = Fiche("Société Exemple")
+COMPLETE = Fiche(
+    nom="Énergies Lauréane",
+    taille="10 à 249",
+    type="PME",
+    domaines=("Énergie", "Banque"),
+    activite="Leur activité.",
+    actualite="Leur actualité.",
+    technologies="SQL, Python",
+    site_web="laureane.example",
+    page_carrieres="laureane.example/emplois",
+    source="LinkedIn",
+    stagiaires="non",
+    interet="Équipe données",
+    groupe="Groupe Exemple",
+    siren="000000000",
+    notes="Une note.",
+)
+PERSONNE = Contact()
+SACHA = Contact("Sacha Témoin", "Recrutement", "sacha@example.com", "06 39 98 00 01")
 
 
 @pytest.fixture
@@ -20,34 +47,145 @@ def connexion(tmp_path: Path) -> Iterator[sqlite3.Connection]:
 
 
 @pytest.fixture
-def liste(connexion: sqlite3.Connection, tmp_path: Path) -> Iterator[EntreprisesSqlite]:
+def fiches(connexion: sqlite3.Connection, tmp_path: Path) -> Iterator[FichesSqlite]:
     with closing(Journal(tmp_path / "journal.txt")) as journal:
-        yield EntreprisesSqlite(connexion, journal)
+        yield FichesSqlite(connexion, journal)
+
+
+def ajouter(fiches: FichesSqlite, fiche: Fiche, contact: Contact = PERSONNE) -> int:
+    rendu = gestes.enregistrer(fiches, fiche, contact, autre=True)
+    assert isinstance(rendu, Enregistree)
+    return rendu.numero
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-01")
+@pytest.mark.parametrize("stagiaires", ["oui", "non", ""])
+def test_une_fiche_se_relit_comme_elle_a_ete_ecrite(fiches: FichesSqlite, stagiaires: str) -> None:
+    fiche = replace(COMPLETE, stagiaires=stagiaires)
+    lue = fiches.lire(ajouter(fiches, fiche, SACHA))
+    assert lue.fiche == fiche
+    assert [lu.contact for lu in lue.contacts] == [SACHA]
+    assert (lue.a_completer, lue.importee_le, lue.archivee_le) == (False, None, None)
+
+
+@pytest.mark.exemple("entreprises-20")
+@pytest.mark.exemple("entreprises-34")
+def test_les_dates_et_le_rappel_se_relisent(fiches: FichesSqlite) -> None:
+    numero = ajouter(fiches, EXEMPLE)
+    jour = date(2027, 1, 12)
+    gestes.changer(
+        fiches,
+        numero,
+        lambda lue: replace(lue, a_completer=True, importee_le=jour, archivee_le=jour),
+    )
+    lue = fiches.lire(numero)
+    assert (lue.a_completer, lue.importee_le, lue.archivee_le) == (True, jour, jour)
+    assert fiches.connues("societe exemple") == [Connue(numero, "Société Exemple", archivee=True)]
 
 
 @pytest.mark.exemple("socle-08")
-def test_l_alerte_montre_le_nom_deja_enregistre(liste: EntreprisesSqlite) -> None:
-    exemple = cas_usage.Enregistree("Société Exemple")
-    assert cas_usage.enregistrer(liste, " Société  Exemple", autre=False) == exemple
-    assert cas_usage.deja_connue(liste, "SOCIETE EXEMPLE") == "Société Exemple"
-    connue = cas_usage.Connue("Société Exemple")
-    assert cas_usage.enregistrer(liste, "societe exemple", autre=False) == connue
+@pytest.mark.exemple("entreprises-05")
+def test_l_alerte_montre_le_nom_deja_enregistre(
+    fiches: FichesSqlite, connexion: sqlite3.Connection
+) -> None:
+    assert gestes.deja_connue(fiches, "  ") is None
+    archivee = ajouter(fiches, EXEMPLE)
+    gestes.changer(fiches, archivee, lambda lue: replace(lue, archivee_le=date(2027, 1, 12)))
+    connue = Connue(archivee, "Société Exemple", archivee=True)
+    saisie = Fiche("societe exemple")
+    assert gestes.enregistrer(fiches, saisie, PERSONNE, autre=False) == connue
+    ici = ajouter(fiches, saisie)
+    assert gestes.deja_connue(fiches, "SOCIETE EXEMPLE") == Connue(ici, "societe exemple")
+    assert lister(ListeSqlite(connexion)) == [Entreprise(ici, "societe exemple")]
 
 
-@pytest.mark.exemple("socle-06")
-def test_une_saisie_vide_ne_ressemble_a_rien(liste: EntreprisesSqlite) -> None:
-    assert cas_usage.deja_connue(liste, "  ") is None
+@pytest.mark.exemple("entreprises-08")
+@pytest.mark.exemple("entreprises-09")
+def test_renommer(fiches: FichesSqlite) -> None:
+    un, deux = ajouter(fiches, EXEMPLE), ajouter(fiches, Fiche("Ateliers Morvane"))
+    connue = Connue(un, "Société Exemple")
+    assert gestes.modifier(fiches, deux, EXEMPLE, PERSONNE, autre=False) == connue
+    corrige = Fiche("ateliers morvane SAS")
+    assert gestes.modifier(fiches, deux, corrige, PERSONNE, autre=False) == Enregistree(deux)
+    assert gestes.modifier(fiches, deux, EXEMPLE, PERSONNE, autre=True) == Enregistree(deux)
+    # Deux fiches du même nom : modifier l'une sans la renommer n'alerte plus.
+    changee = replace(EXEMPLE, type="PME")
+    assert gestes.modifier(fiches, deux, changee, PERSONNE, autre=False) == Enregistree(deux)
 
 
-def test_un_nom_piege_reste_du_texte(liste: EntreprisesSqlite) -> None:
-    nom = "Exemple'); DROP TABLE entreprise; --"
-    cas_usage.enregistrer(liste, nom, autre=False)
-    assert cas_usage.lister(liste) == [cas_usage.Entreprise(1, nom)]
+@pytest.mark.exigence("ENT-10")
+@pytest.mark.exemple("entreprises-36")
+def test_modifier_garde_les_notes_et_fait_partir_le_rappel(fiches: FichesSqlite) -> None:
+    numero = ajouter(fiches, EXEMPLE)
+    gestes.noter(fiches, numero, " Une note. ")
+    gestes.changer(fiches, numero, lambda lue: replace(lue, a_completer=True))
+    a_moitie = replace(COMPLETE, notes="", domaines=())
+    assert gestes.modifier(fiches, numero, a_moitie, PERSONNE, autre=False) == Enregistree(numero)
+    assert fiches.lire(numero).a_completer
+    complete = replace(COMPLETE, notes="")
+    rendu = gestes.modifier(fiches, numero, complete, SACHA, autre=False)
+    assert rendu == Enregistree(numero, rappel_parti=True)
+    lue = fiches.lire(numero)
+    assert (lue.fiche.notes, lue.a_completer, len(lue.contacts)) == (" Une note. ", False, 1)
+
+
+@pytest.mark.exemple("entreprises-11")
+def test_un_domaine_nouveau_ne_se_double_pas(fiches: FichesSqlite) -> None:
+    avant = fiches.domaines()
+    saisie = replace(EXEMPLE, domaines=("cybersécurité", "Cybersecurite", "energie"))
+    assert fiches.lire(ajouter(fiches, saisie)).fiche.domaines[-1] == "Énergie"
+    assert fiches.domaines()[: len(avant)] == avant
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-17")
+@pytest.mark.exemple("entreprises-22")
+def test_modifier_et_supprimer_un_contact(
+    fiches: FichesSqlite, connexion: sqlite3.Connection
+) -> None:
+    numero = ajouter(fiches, EXEMPLE, SACHA)
+    [sacha] = fiches.lire(numero).contacts
+    noa = Contact("Noa Modèle")
+    assert fiches.modifier_contact(sacha.numero, noa) == numero
+    assert fiches.ajouter_contact(numero, SACHA) == numero
+    assert [lu.contact for lu in fiches.lire(numero).contacts] == [noa, SACHA]
+    assert fiches.supprimer_contact(sacha.numero) == numero
+    assert [lu.contact for lu in fiches.lire(numero).contacts] == [SACHA]
+    fiches.supprimer(numero)
+    assert connexion.execute("SELECT count(*) FROM contact").fetchone() == (0,)
+
+
+@pytest.mark.exemple("entreprises-65")
+def test_un_refus_du_pc_annule_tout(fiches: FichesSqlite, connexion: sqlite3.Connection) -> None:
+    pages = connexion.execute("PRAGMA page_count").fetchone()[0]
+    connexion.execute(f"PRAGMA max_page_count = {pages}")
+    longue = replace(COMPLETE, domaines=("Domaine nouveau",), activite="a" * 5000)
+    refus = Refusee(gestes.PC_REFUSE)
+    rendus = [gestes.enregistrer(fiches, longue, SACHA, autre=True) for _ in range(9)]
+    assert rendus[-1] == refus
+    assert not connexion.in_transaction
+    reussies = sum(isinstance(rendu, Enregistree) for rendu in rendus)
+    comptees = connexion.execute(
+        "SELECT (SELECT count(*) FROM entreprise), (SELECT count(*) FROM contact)"
+    ).fetchone()
+    assert comptees == (reussies, reussies)
+
+
+def test_un_nom_piege_reste_du_texte(fiches: FichesSqlite) -> None:
+    piege = Fiche("Exemple'); DROP TABLE entreprise; --")
+    assert fiches.lire(ajouter(fiches, piege)).fiche == piege
 
 
 def test_un_defaut_de_sillage_n_est_pas_un_refus_du_pc(
-    liste: EntreprisesSqlite, connexion: sqlite3.Connection
+    fiches: FichesSqlite, connexion: sqlite3.Connection
 ) -> None:
-    connexion.execute("DROP TABLE entreprise")
-    with pytest.raises(sqlite3.OperationalError):
-        liste.ajouter("Société Exemple", "societe exemple")
+    connexion.execute("ALTER TABLE contact RENAME TO ailleurs")
+    with pytest.raises(sqlite3.OperationalError, match="contact"):
+        gestes.enregistrer(fiches, EXEMPLE, SACHA, autre=False)
+    assert fiches.connues("societe exemple") == [], "la fiche sans son contact ne reste pas"
+
+
+def test_une_fiche_disparue_ne_s_invente_pas(fiches: FichesSqlite) -> None:
+    with pytest.raises(LookupError):
+        fiches.lire(1)

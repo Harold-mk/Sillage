@@ -2,8 +2,8 @@
 
 import pytest
 
-from sillage.entreprises import interface
-from sillage.entreprises.cas_usage import Entreprise
+from sillage.entreprises.cas_usage.liste import Entreprise
+from sillage.entreprises.interface import liste as interface
 
 
 @pytest.mark.exemple("socle-01")

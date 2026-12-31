@@ -10,8 +10,9 @@ from typing import Any
 
 import webview
 
-from sillage.entreprises import interface
-from sillage.entreprises.adaptateurs import EntreprisesSqlite
+from sillage.entreprises.adaptateurs.fiches import FichesSqlite
+from sillage.entreprises.adaptateurs.liste import ListeSqlite
+from sillage.entreprises.interface import liste as page_des_entreprises
 from sillage.socle import base, fenetre
 from sillage.socle.apparence import Apparence
 from sillage.socle.journal import Fait, Journal
@@ -109,12 +110,12 @@ def _assembler(
         "changer_theme": Action(apparence.changer, {}),
         "ouvrir_dossier": Action(ouvrir_dossier, {}),
     }
-    entreprises = EntreprisesSqlite(connexion, journal) if connexion else None
-    if entreprises:
-        actions |= interface.actions(entreprises)
+    liste = ListeSqlite(connexion) if connexion else None
+    if connexion and liste:
+        actions |= page_des_entreprises.actions(FichesSqlite(connexion, journal), liste)
 
     def ouvrir() -> dict[str, Any]:
-        page = interface.page(entreprises) if entreprises else refus
+        page = page_des_entreprises.page(liste) if liste else refus
         return {"theme": apparence.theme, "page": page}
 
     ouvrir()  # une liste illisible se découvre ici, et non devant une fenêtre vide
