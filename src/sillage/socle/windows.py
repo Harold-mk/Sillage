@@ -86,7 +86,7 @@ class SignalDeRetour:
 
     def prendre_la_place(self) -> bool:
         """Faux si la fenêtre déjà ouverte est revenue. Si elle se ferme, attend sa fin."""
-        if self._attendre(0) in LA_PLACE:
+        if self._attendre(0) in LA_PLACE:  # sinon, efface une ancienne réponse restée là
             return True
         # Windows ne laisse passer devant que si le programme lancé par l'utilisateur l'accepte.
         bureau.AllowSetForegroundWindow(TOUS_LES_PROGRAMMES)

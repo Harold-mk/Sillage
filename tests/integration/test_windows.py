@@ -1,6 +1,7 @@
 """Ce que Sillage demande au vrai Windows."""
 
 import threading
+import time
 import winreg
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -141,6 +142,35 @@ def test_une_fenetre_qui_se_ferme_laisse_sa_place(
     assert not second.done()
     premier.rendre_la_place()
     assert second.result(5)
+
+
+@pytest.mark.exemple("socle-02")
+def test_une_ancienne_reponse_ne_trompe_pas_le_lancement_suivant(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, second_lancement: ThreadPoolExecutor
+) -> None:
+    """Une fenêtre lente reçoit deux demandes : sa seconde réponse n'attend plus personne."""
+    monkeypatch.setattr(windows, "ATTENTE", 50)
+    premier = SignalDeRetour(tmp_path / "essai")
+    retours = threading.Semaphore(0)
+    fermee = threading.Event()
+
+    def revenir_lentement() -> bool:
+        time.sleep(0.3)
+        retours.release()
+        return not fermee.is_set()
+
+    assert premier.prendre_la_place()
+    premier.ecouter(revenir_lentement)
+    second = SignalDeRetour(tmp_path / "essai")
+    assert not second_lancement.submit(second.prendre_la_place).result(5)
+    assert retours.acquire(timeout=5)
+    assert retours.acquire(timeout=5), "la fenêtre devait recevoir deux demandes"
+    time.sleep(0.2)  # le temps que la seconde réponse parte
+    fermee.set()
+    troisieme = second_lancement.submit(SignalDeRetour(tmp_path / "essai").prendre_la_place)
+    assert retours.acquire(timeout=5)
+    premier.rendre_la_place()
+    assert troisieme.result(5), "la fenêtre est fermée : ce lancement doit en ouvrir une"
 
 
 @pytest.mark.exemple("socle-17")
