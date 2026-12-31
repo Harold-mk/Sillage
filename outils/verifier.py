@@ -25,11 +25,11 @@ RAPIDES: list[Etape] = [
     ("Mise en forme", ["ruff", "format", "--check", "."], RACINE),
     ("Types", ["mypy"], RACINE),
     ("Couches", ["lint-imports"], RACINE),
-    ("Tests", ["pytest", "--cov=sillage", "--cov-report="], RACINE),
+    ("Tests", [sys.executable, "outils/tests_en_parts.py"], RACINE),
 ]
 REGLES: Etape = (
     "Règles métier testées en entier",
-    ["coverage", "report", "--include=*/regles*,*/commun/*", "--fail-under=100"],
+    ["coverage", "report", "--include=*/regles*,*/regles/*,*/commun/*", "--fail-under=100"],
     RACINE,
 )
 COMPLETES: list[Etape] = [

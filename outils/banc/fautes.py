@@ -263,6 +263,18 @@ FAUTES = (
             ajouter("src/sillage/bilan/regles.py", '"""Règles."""\n\nSEUIL = 20\n'),
         ),
     ),
+    Faute(
+        "Une règle jamais testée, dans un dossier « regles »",
+        plusieurs(
+            ajouter("src/sillage/candidatures/regles/__init__.py", '"""Règles."""\n'),
+            ajouter(
+                "src/sillage/candidatures/regles/seuils.py",
+                '"""Seuils."""\n\n\ndef double(nombre: int) -> int:\n'
+                '    """REL-05 : le double."""\n    return nombre * 2\n',
+            ),
+        ),
+        "Règles métier testées",
+    ),
     Faute("Un fichier rangé hors des couches", ajouter(SUIVI + "divers.py", '"""Divers."""\n')),
     Faute(
         "Un test d'écran mis de côté",
