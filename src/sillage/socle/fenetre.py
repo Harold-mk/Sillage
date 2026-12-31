@@ -14,26 +14,35 @@ ICONE = Path(__file__).parent / "icone" / "sillage.ico"
 FOND = {"clair": "#ebece9", "sombre": "#191a17"}  # le temps que la page s'affiche
 
 
+PROGRAMMES_VITAUX = {"BrowserProcessExited", "RenderProcessExited"}  # WebView2 relance les autres
+
+
 class PageAbsenteError(Exception):
     """La page n'a rien pu afficher : la fenêtre s'est fermée seule."""
+
+
+class AffichageArreteError(Exception):
+    """WebView2 s'est arrêté devant l'utilisateur : la fenêtre s'est fermée seule."""
 
 
 class Porte:
     """Ce que la page peut appeler. Tant qu'elle n'a rien affiché, un échec ferme la fenêtre."""
 
-    def __init__(self, pont: Pont, abandonner: Callable[[], None]) -> None:
+    def __init__(
+        self, pont: Pont, affichee: threading.Event, abandonner: Callable[[], None]
+    ) -> None:
         self._pont = pont
+        self._affichee = affichee
         self._abandonner = abandonner
-        self._affichee = False
 
     def demander(self, message: object) -> Reponse:
         try:
             reponse = self._pont.demander(message)
         except Exception:
-            if not self._affichee:
+            if not self._affichee.is_set():
                 self._abandonner()
             raise
-        self._affichee = True
+        self._affichee.set()
         return reponse
 
 
@@ -43,35 +52,27 @@ class Demarrage(Protocol):
     IsSuccess: bool
 
 
+class Arret(Protocol):
+    """Le programme de WebView2 qui vient de s'arrêter."""
+
+    ProcessFailedKind: object
+
+
 def ouvrir(
     pont: Pont, theme: str, dossier: Path, quand_ouverte: Callable[[webview.Window], None]
 ) -> None:
-    """Rend la main quand la fenêtre se ferme. Une fenêtre sans page se ferme seule (exemple 21)."""
-    perdue = threading.Event()
+    """Rend la main quand la fenêtre se ferme. Sans page, elle se ferme seule (exemples 21, 22)."""
+    affichee, perdue = threading.Event(), threading.Event()
 
     def abandonner() -> None:
         perdue.set()
         fenetre.destroy()
 
-    def brancher() -> None:
-        vue = vars(fenetre)["native"].browser.webview
-
-        def regler(_: object, demarrage: Demarrage) -> None:
-            if demarrage.IsSuccess:
-                # Sillage n'ouvre aucune adresse : Microsoft n'a rien à contrôler (SEC-02).
-                vue.CoreWebView2.Settings.IsReputationCheckingRequired = False
-            else:
-                # Fermer attend que la fenêtre soit montrée, et c'est ce fil-ci qui la montre.
-                threading.Thread(target=abandonner).start()
-
-        vue.CoreWebView2InitializationCompleted += regler
-        vue.EnsureCoreWebView2Async(None)  # un échec déjà annoncé se redit ; sinon, sans effet
-
     webview.settings["ALLOW_FILE_URLS"] = False
     creee = webview.create_window(
         "Sillage",
         html=PAGE.read_text(encoding="utf-8"),
-        js_api=Porte(pont, abandonner),
+        js_api=Porte(pont, affichee, abandonner),
         width=1440,
         height=900,
         min_size=(1120, 640),
@@ -79,7 +80,7 @@ def ouvrir(
         text_select=True,
     )
     fenetre = cast(webview.Window, creee)
-    fenetre.events.before_show += brancher
+    fenetre.events.before_show += lambda: _surveiller(fenetre, abandonner)
     webview.start(
         quand_ouverte,
         (fenetre,),
@@ -89,7 +90,31 @@ def ouvrir(
         icon=str(ICONE),
     )
     if perdue.is_set():
-        raise PageAbsenteError
+        raise AffichageArreteError if affichee.is_set() else PageAbsenteError
+
+
+def _surveiller(fenetre: webview.Window, abandonner: Callable[[], None]) -> None:
+    """Règle WebView2 dès qu'il est prêt. S'il ne démarre pas, ou s'arrête, la fenêtre se ferme."""
+    vue = vars(fenetre)["native"].browser.webview
+
+    def abandonner_a_part() -> None:
+        """Fermer attend que la fenêtre soit montrée, et c'est le fil présent qui la montre."""
+        threading.Thread(target=abandonner).start()
+
+    def regler(_: object, demarrage: Demarrage) -> None:
+        if demarrage.IsSuccess:
+            # Sillage n'ouvre aucune adresse : Microsoft n'a rien à contrôler (SEC-02).
+            vue.CoreWebView2.Settings.IsReputationCheckingRequired = False
+            vue.CoreWebView2.ProcessFailed += constater
+        else:
+            abandonner_a_part()
+
+    def constater(_: object, arret: Arret) -> None:
+        if str(arret.ProcessFailedKind) in PROGRAMMES_VITAUX:
+            abandonner_a_part()
+
+    vue.CoreWebView2InitializationCompleted += regler
+    vue.EnsureCoreWebView2Async(None)  # un échec déjà annoncé se redit ; sinon, sans effet
 
 
 def poignee(fenetre: webview.Window) -> int:

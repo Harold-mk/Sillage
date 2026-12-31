@@ -33,6 +33,9 @@ PAS_OUVERT = (
     "Tes données n’ont pas été modifiées.\n\n"
     "Rouvre-le. Si cela recommence, ne supprime rien dans son dossier."
 )
+AFFICHAGE_ARRETE = (
+    "L’affichage de Sillage s’est arrêté.\nCe que tu avais enregistré est gardé.\n\nRouvre Sillage."
+)
 ILLISIBLES = {
     "genre": "erreur",
     "titre": "Sillage ne peut pas lire tes données.",
@@ -53,8 +56,8 @@ PLUS_RECENTES = {
 }
 
 
-class OuvertureImpossibleError(Exception):
-    """Sillage s'arrête avant sa fenêtre. Son texte est le message que Windows affiche."""
+class ArretError(Exception):
+    """Sillage ne peut pas continuer. Son texte est le message que Windows affiche."""
 
 
 @dataclass(frozen=True)
@@ -146,8 +149,8 @@ def principal(
         return 1
     try:
         _ouvrir_une_seule_fois(Path(arguments[0]), windows, quand_ouverte)
-    except OuvertureImpossibleError as impossible:
-        windows.dire("Sillage", str(impossible))
+    except ArretError as arret:
+        windows.dire("Sillage", str(arret))
         return 1
     return 0
 
@@ -174,7 +177,7 @@ def _ouvrir_une_seule_fois(
     except TimeoutError as erreur:
         with closing(Journal(dossier / "journal.txt")) as journal:
             journal.noter(Fait.ERREUR_IMPREVUE, erreur=erreur)
-        raise OuvertureImpossibleError(PAS_OUVERT) from erreur
+        raise ArretError(PAS_OUVERT) from erreur
     se_presenter()
     try:
         _montrer(dossier, windows, au_depart)
@@ -188,12 +191,13 @@ def _montrer(dossier: Path, windows: Windows, au_depart: Callable[[webview.Windo
         sillage = preparer(dossier, windows)
     except Exception as erreur:
         refusee = base.creation_refusee(dossier / "sillage.db", erreur)
-        raise OuvertureImpossibleError(CREATION_REFUSEE if refusee else PAS_OUVERT) from erreur
+        raise ArretError(CREATION_REFUSEE if refusee else PAS_OUVERT) from erreur
     try:
         fenetre.ouvrir(sillage.pont, sillage.apparence.theme, dossier, au_depart)
     except Exception as erreur:
         sillage.journal.noter(Fait.ERREUR_IMPREVUE, erreur=erreur)
-        raise OuvertureImpossibleError(PAS_OUVERT) from erreur
+        arretee = isinstance(erreur, fenetre.AffichageArreteError)
+        raise ArretError(AFFICHAGE_ARRETE if arretee else PAS_OUVERT) from erreur
     finally:
         sillage.fermer()
 

@@ -52,6 +52,10 @@ export function Nouvelle({ revenir, terminer, essayer, avis }: Props) {
   const ecrire = (texte: string) => {
     setNom(texte);
     setRefus("");
+    if (autre) {
+      setAutre(false); // « C’en est une autre » ne valait que pour le nom d’avant
+      setConnue(null);
+    }
   };
   const confirmerAutre = () => {
     setAutre(true);
