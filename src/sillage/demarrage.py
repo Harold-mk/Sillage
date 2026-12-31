@@ -12,7 +12,10 @@ import webview
 
 from sillage.entreprises import interface
 from sillage.entreprises.adaptateurs.fiches import FichesSqlite
+from sillage.entreprises.adaptateurs.lecture import LectureEnCours
 from sillage.entreprises.adaptateurs.liste import ListeSqlite
+from sillage.entreprises.adaptateurs.modele import ecrire_modele
+from sillage.entreprises.interface.importation import Fichiers
 from sillage.entreprises.interface.liste import PontDeLaListe
 from sillage.socle import base, fenetre
 from sillage.socle.apparence import Apparence
@@ -117,7 +120,9 @@ def _assembler(
     if connexion:
         rangement = ListeSqlite(connexion, journal)
         liste = PontDeLaListe(rangement, rangement, horloge)
-        actions |= interface.actions(FichesSqlite(connexion, journal), liste, windows, horloge)
+        fiches = FichesSqlite(connexion, journal)
+        fichiers = Fichiers(lambda fichier: LectureEnCours(fichier, journal), ecrire_modele)
+        actions |= interface.actions(fiches, liste, fichiers, windows, horloge)
 
     def ouvrir() -> dict[str, Any]:
         page = liste.page() if liste else refus

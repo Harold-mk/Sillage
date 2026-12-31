@@ -9,6 +9,10 @@ from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
 
+import webview
+
+from sillage.socle import fenetre
+
 THEME = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 # Là où Microsoft dit de chercher son composant : pour tout le PC, puis pour cette session.
 CLIENTS = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -84,6 +88,17 @@ class Windows:
     def ouvrir_site(self, adresse: str) -> None:
         """Dans le navigateur habituel. Celui qui appelle garantit que c'est un site."""
         _lancer("open", adresse, "le site")
+
+    def choisir_fichier(self) -> Path | None:
+        """Rien si l'utilisateur renonce."""
+        return fenetre.demander_un_fichier(webview.FileDialog.OPEN)
+
+    def choisir_ou_enregistrer(self, nom: str) -> Path | None:
+        return fenetre.demander_un_fichier(webview.FileDialog.SAVE, nom)
+
+    def fichier_depose(self) -> Path | None:
+        """Le dernier fichier lâché sur la page."""
+        return fenetre.fichier_depose()
 
     def copier(self, texte: str) -> None:
         """Dans le presse-papiers. La page ne le peut pas : elle n'a pas d'adresse sûre."""

@@ -1,7 +1,7 @@
 """La fenêtre de Sillage, tenue par pywebview : une seule page, sans serveur ni connexion."""
 
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -12,8 +12,9 @@ from sillage.socle.pont import Pont, Reponse
 PAGE = Path(__file__).resolve().parents[3] / "ecrans" / "dist" / "index.html"
 ICONE = Path(__file__).parent / "icone" / "sillage.ico"
 FOND = {"clair": "#ebece9", "sombre": "#191a17"}  # le temps que la page s'affiche
-
-
+CSV = ("Fichier CSV (*.csv)", "Tous les fichiers (*.*)")
+DEPOT = '"FilesDropped"'  # le mot que pywebview réserve à un dépôt
+DEPOSES: list[Path] = []  # les fichiers lâchés sur la page, tant que personne ne les demande
 PROGRAMMES_VITAUX = {"BrowserProcessExited", "RenderProcessExited"}  # WebView2 relance les autres
 
 
@@ -50,6 +51,19 @@ class Demarrage(Protocol):
     """Ce que WebView2 dit de son démarrage."""
 
     IsSuccess: bool
+
+
+class Depose(Protocol):
+    """Un fichier lâché sur la page. Elle ne connaît que son nom, WebView2 connaît son chemin."""
+
+    Path: str
+
+
+class Message(Protocol):
+    """Un message de la page, avec les fichiers qu'elle confie."""
+
+    WebMessageAsJson: str
+    AdditionalObjects: Iterable[Depose] | None
 
 
 class Arret(Protocol):
@@ -108,8 +122,13 @@ def _surveiller(fenetre: webview.Window, abandonner: Callable[[], None]) -> None
             # Sillage n'ouvre aucune adresse : Microsoft n'a rien à contrôler (SEC-02).
             vue.CoreWebView2.Settings.IsReputationCheckingRequired = False
             vue.CoreWebView2.ProcessFailed += constater
+            vue.CoreWebView2.WebMessageReceived += recevoir
         else:
             abandonner_a_part()
+
+    def recevoir(_: object, message: Message) -> None:
+        if message.WebMessageAsJson == DEPOT:
+            DEPOSES[:] = [Path(depose.Path) for depose in message.AdditionalObjects or ()]
 
     def constater(_: object, arret: Arret) -> None:
         if str(arret.ProcessFailedKind) in PROGRAMMES_VITAUX:
@@ -123,3 +142,16 @@ def poignee(fenetre: webview.Window) -> int:
     """Le numéro que Windows donne à cette fenêtre, une fois qu'elle est affichée."""
     fenetre.events.shown.wait()
     return int(vars(fenetre)["native"].Handle.ToInt64())
+
+
+def demander_un_fichier(genre: webview.FileDialog, nom: str = "") -> Path | None:
+    """La fenêtre habituelle de Windows, pour ouvrir un fichier ou choisir où l'enregistrer."""
+    choisis = webview.windows[0].create_file_dialog(genre, save_filename=nom, file_types=CSV)
+    return Path(choisis if isinstance(choisis, str) else choisis[0]) if choisis else None
+
+
+def fichier_depose() -> Path | None:
+    """Un seul fichier s'importe à la fois : le premier des fichiers lâchés ensemble."""
+    deposes = DEPOSES.copy()
+    DEPOSES.clear()
+    return deposes[0] if deposes else None

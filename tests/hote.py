@@ -28,6 +28,7 @@ from typing import Any, Protocol, cast
 import webview
 
 from sillage import demarrage
+from sillage.entreprises.adaptateurs import lecture
 from sillage.socle import base as socle_base
 from sillage.socle import fenetre as cadre
 from sillage.socle.pont import Pont
@@ -302,6 +303,8 @@ if __name__ == "__main__":
             perdre_la_liste(Path(sys.argv[1]))
         if "--jour" in sys.argv:
             donner_la_date(valeur("--jour"))
+        if "--secondes" in sys.argv:
+            vars(lecture)["SECONDES"] = float(valeur("--secondes"))
         if "--webview2" in sys.argv:
             donner_a_webview2(valeur("--webview2"))
         suite = fermer_apres if "--fermee-apres" in sys.argv else piloter
