@@ -20,6 +20,11 @@ export type PageListe = {
   actifs: (Filtre & { texte: string })[];
   voir: string;
   domaines: { numero: number; nom: string; fiches: number }[];
+  a_completer: {
+    nombre: string;
+    toutes: string | null; // « Voir les 5 », quand elles ne tiennent pas toutes
+    fiches: { numero: number; nom: string; ajout: string }[];
+  } | null;
   archivees: {
     titre: string;
     fiches: { numero: number; nom: string; type: string; domaine: string; le: string }[];
@@ -89,6 +94,7 @@ export type PageSaisie = {
   phrase: string;
   texte: string;
   second: string | null; // le bouton à côté d'« Enregistrer »
+  rappel: boolean; // importée : la phrase dit ce qui manque encore, au fil de la saisie
   contact: boolean;
   saisie: Saisie;
   choix: Record<"taille" | "type" | "source" | "stagiaires" | "domaines", Choix[]>;
@@ -131,6 +137,12 @@ type Messages = {
   commencer_modification: { envoi: Numero; reponse: { page: PageSaisie } };
   verifier_nom: { envoi: { nom: string }; reponse: Connue };
   verifier_renommage: { envoi: Numero & { nom: string }; reponse: Connue };
+  verifier_rappel: {
+    envoi: Pick<Saisie, "taille" | "type" | "domaines">;
+    reponse: { phrase: string; texte: string };
+  };
+  masquer_rappel: { envoi: Numero; reponse: EnregistrementSimple<PageFiche> };
+  remettre_rappel: { envoi: Numero; reponse: EnregistrementSimple<PageSaisie> };
   nommer_domaine: {
     envoi: { nom: string; connus: string[] };
     reponse: { nom: string } | { message: string };

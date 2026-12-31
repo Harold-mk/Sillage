@@ -21,6 +21,7 @@ type Props = {
   page: PageSaisie;
   changer: (champs: Partial<Saisies>) => void;
   abandonner: () => void;
+  masquerLeRappel: () => void;
   terminer: (page: PageListe | PageFiche, note: string) => void;
   ouvrirConnue: (nom: string) => void;
   essayer: (geste: () => Promise<void>) => Promise<void>;
@@ -36,13 +37,15 @@ const RESTE: (keyof Textes)[] = [
   "siren",
 ];
 
-export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, essayer }: Props) {
+export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...reste }: Props) {
+  const { masquerLeRappel, essayer } = reste;
   const { numero, saisie, choix } = page;
-  const { nom } = saisie;
+  const { nom, taille, type, domaines } = saisie;
   const enCours = useRef(false);
   const [connue, setConnue] = useState<Connue>({ connue: null });
   const [autre, setAutre] = useState(false);
   const [refus, setRefus] = useState<Refus>();
+  const [aFaire, setAFaire] = useState({ phrase: page.phrase, texte: page.texte });
   const [ouvert, setOuvert] = useState(!page.contact || RESTE.some((champ) => saisie[champ]));
 
   useEffect(() => {
@@ -57,6 +60,11 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, essa
       perime = true;
     };
   }, [numero, nom]);
+  useEffect(() => {
+    if (!page.rappel) return;
+    // Les réponses arrivent dans l'ordre des demandes. Un échec laisse la phrase d'avant.
+    demander("verifier_rappel", { taille, type, domaines }).then(setAFaire, () => undefined);
+  }, [page.rappel, taille, type, domaines]);
   useEffect(() => {
     if (refus?.champ) document.getElementById(refus.champ)?.focus();
   }, [refus]);
@@ -120,8 +128,8 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, essa
             <ChampChoix titre="Type" indication="Choisir" options={choix.type} {...lien("type")} />
             <ChampDomaines
               connus={choix.domaines}
-              choisis={saisie.domaines}
-              choisir={(domaines) => ecrire({ domaines })}
+              choisis={domaines}
+              choisir={(choisis) => ecrire({ domaines: choisis })}
               essayer={essayer}
             />
           </div>
@@ -200,18 +208,16 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, essa
               </button>
             </Bloc>
           ) : (
-            <Bloc
-              key="saisie"
-              haut={page.haut}
-              phrase={page.phrase}
-              texte={page.texte}
-              alerte={refus?.message}
-            >
+            <Bloc key="saisie" haut={page.haut} {...aFaire} alerte={refus?.message}>
               <button type="submit" className="bouton bouton-blanc">
                 Enregistrer
               </button>
               {page.second && (
-                <button type="button" className="bouton bouton-discret" onClick={abandonner}>
+                <button
+                  type="button"
+                  className="bouton bouton-discret"
+                  onClick={page.rappel ? masquerLeRappel : abandonner}
+                >
                   {page.second}
                 </button>
               )}

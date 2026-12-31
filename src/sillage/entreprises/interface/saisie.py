@@ -114,11 +114,13 @@ def lire(saisie: dict[str, Any]) -> tuple[Fiche, Contact]:
 def page_saisie(lue: FicheLue | None, domaines: list[str], aujourd_hui: date) -> Reponse:
     """Sans fiche, c'est une nouvelle entreprise."""
     fiche = lue.fiche if lue else Fiche("")
+    a_completer = lue is not None and lue.a_completer
     return {
         "genre": "saisie",
         "numero": lue.numero if lue else None,
         **_en_tete(lue, aujourd_hui),
-        "contact": lue is None or lue.a_completer,
+        "rappel": a_completer,
+        "contact": lue is None or a_completer,
         "saisie": {
             **{champ: getattr(fiche, champ) for champ in TEXTES},
             **{f"contact_{champ}": "" for champ in CONTACT},

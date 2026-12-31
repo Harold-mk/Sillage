@@ -84,12 +84,14 @@ def test_les_trois_en_tetes_du_formulaire() -> None:
     modifiee = saisie.page_saisie(FicheLue(1, EXEMPLE), [], JOUR)
     assert (modifiee["titre"], modifiee["suite"]) == ("Société Exemple.", "Modifier la fiche.")
     assert (modifiee["contact"], modifiee["second"]) == (False, "Annuler")
+    assert (nouvelle["rappel"], modifiee["rappel"]) == (False, False)
 
     importee = FicheLue(1, EXEMPLE, a_completer=True, importee_le=JOUR)
     page = saisie.page_saisie(importee, [], JOUR)
     assert (page["suite"], page["haut"]) == ("À compléter.", "Importée le 12 janvier")
     assert page["phrase"] == "Il manque la taille, le type et le domaine"
     assert (page["contact"], page["second"]) == (True, "Masquer le rappel")
+    assert page["rappel"], "ce qui manque se met à jour pendant la saisie"
 
 
 @pytest.mark.exigence("ENT-10")

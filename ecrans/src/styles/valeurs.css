@@ -22,7 +22,9 @@
   --sous-recherche: 76px;
   --sous-retour: 28px;
   --haut-corps: 64px;
+  --haut-attente: 56px;
   --marge-bloc: 26px 28px 28px;
+  --marge-attente: 18px 20px 20px;
   --marge-tableau: 8px 10px 10px;
   --retrait-rangee: 20px;
   --ecart-rangee: clamp(12px, 1.6vw, 24px);
@@ -50,6 +52,7 @@
   --hauteur-case: 36px;
   --hauteur-domaine: 40px;
   --hauteur-rangee: 67px;
+  --hauteur-carte: 68px;
   --hauteur-dix: 718px;
   --hauteur-degrade: 900px;
   --hauteur-page: max(100vh, 640px);
@@ -113,6 +116,7 @@
   --bloc-gris: #c9cbc4;
   --bloc-bord: #85867f;
   --bloc-trait: #4a4b45;
+  --bloc-carte: #3a3b35;
   --sur-bloc: #ffffff;
   --accent-bloc: #8aa4ff;
   --menu: #2f302b;
@@ -151,6 +155,7 @@
   --bloc-survol: #50524a;
   --bloc-bord: #8d8f87;
   --bloc-trait: #55574f;
+  --bloc-carte: #454740;
   --menu: #3c3e37;
   --dessin-trait: #8c8e86;
   --dessin-fin: #5e6058;

@@ -28,7 +28,7 @@ export function Filtres({ page, fermer, basculer, toutReafficher, relire, essaye
         })}
       </div>
       <div className="fin">
-        <button type="button" className="bouton discret" onClick={toutReafficher}>
+        <button type="button" className="bouton discret" onClick={() => toutReafficher()}>
           Tout effacer
         </button>
         <button type="button" className="bouton bouton-plein" onClick={fermer}>

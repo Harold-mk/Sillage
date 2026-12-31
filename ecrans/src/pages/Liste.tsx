@@ -10,10 +10,11 @@ import type { Criteres, Filtre, PageListe } from "../pont";
 type Gestes = {
   ajouter: () => void;
   ouvrir: (numero: number) => void;
+  completer: (numero: number, cible: string) => void;
   remettre: (numero: number) => void;
   chercher: (champs: Partial<Criteres>) => void;
   basculer: (filtre: Filtre) => void;
-  toutReafficher: () => void;
+  toutReafficher: (champs?: Partial<Criteres>) => void;
   relire: () => Promise<void>;
   essayer: (geste: () => Promise<void>) => Promise<void>;
 };
@@ -39,6 +40,7 @@ export function Liste({ page, ...gestes }: Props) {
           </Bloc>
         ) : (
           <>
+            {page.a_completer && <ACompleter fiches={page.a_completer} {...gestes} />}
             <div className="outils a-droite">
               <button
                 id="filtrer"
@@ -60,6 +62,52 @@ export function Liste({ page, ...gestes }: Props) {
         {page.archivees && <Archivees archivees={page.archivees} {...gestes} />}
       </div>
     </>
+  );
+}
+
+type Attente = Pick<Gestes, "completer" | "toutReafficher"> & {
+  fiches: NonNullable<PageListe["a_completer"]>;
+};
+
+/** Les dernières fiches importées auxquelles il manque quelque chose. Toute la carte s'ouvre. */
+function ACompleter({ fiches, completer, toutReafficher }: Attente) {
+  return (
+    <section className="bloc a-completer" aria-labelledby="a-completer">
+      <div className="tete">
+        <h2 id="a-completer" className="section">
+          À compléter
+        </h2>
+        <p className="gris">{fiches.nombre}</p>
+        {fiches.toutes && (
+          <button
+            type="button"
+            className="souligne"
+            onClick={() => toutReafficher({ a_completer: true })}
+          >
+            {fiches.toutes}
+          </button>
+        )}
+      </div>
+      <div className="cartes">
+        {fiches.fiches.map(({ numero, nom, ajout }) => (
+          <div className="carte" key={numero}>
+            <div className="fiche">
+              <p id={`attente-${numero}`}>{nom}</p>
+              <p className="gris">{ajout}</p>
+            </div>
+            <button
+              id={`carte-${numero}`}
+              type="button"
+              className="toute souligne"
+              aria-describedby={`attente-${numero}`}
+              onClick={() => completer(numero, `carte-${numero}`)}
+            >
+              Compléter
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -98,14 +146,14 @@ function Rien({ toutReafficher }: Pick<Gestes, "toutReafficher">) {
     <div className="rien">
       <p className="phrase">Rien ne correspond à cette recherche.</p>
       <p className="gris">Essaie un autre nom, ou retire un filtre.</p>
-      <button type="button" className="bouton bouton-plein" onClick={toutReafficher}>
+      <button type="button" className="bouton bouton-plein" onClick={() => toutReafficher()}>
         Tout réafficher
       </button>
     </div>
   );
 }
 
-function Tableau({ page, ouvrir, chercher }: Gestes & { page: PageListe }) {
+function Tableau({ page, ouvrir, completer, chercher }: Gestes & { page: PageListe }) {
   return (
     <div className={page.pages ? "tableau plein" : "tableau"}>
       <table aria-label="Entreprises">
@@ -133,7 +181,19 @@ function Tableau({ page, ouvrir, chercher }: Gestes & { page: PageListe }) {
                   <td className="gris">{details.domaine}</td>
                   <td>{details.contact}</td>
                   <td className="bout">
-                    <Signe nom="ouvrir" />
+                    {details.a_completer ? (
+                      <button
+                        id={`completer-${numero}`}
+                        type="button"
+                        className="bouton doux"
+                        aria-describedby={`fiche-${numero}`}
+                        onClick={() => completer(numero, `completer-${numero}`)}
+                      >
+                        Compléter
+                      </button>
+                    ) : (
+                      <Signe nom="ouvrir" />
+                    )}
                   </td>
                 </tr>
               )
@@ -199,6 +259,7 @@ function Archivees({ archivees, ouvrir, remettre }: Cachees) {
                     <button
                       type="button"
                       className="bouton doux"
+                      aria-describedby={`fiche-${fiche.numero}`}
                       onClick={() => remettre(fiche.numero)}
                     >
                       Remettre

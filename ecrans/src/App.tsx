@@ -107,10 +107,8 @@ export function App() {
     montrer({ ...depart, arrivee: { cible: "nom", avant: { page, arrivee: { cible } } } });
   const ajouter = () =>
     essayer(async () => commencer(await demander("commencer_saisie", {}), "ajouter"));
-  const modifier = (numero: number) =>
-    essayer(async () =>
-      commencer(await demander("commencer_modification", { numero }), "modifier"),
-    );
+  const modifier = (numero: number, cible: string) =>
+    essayer(async () => commencer(await demander("commencer_modification", { numero }), cible));
   const voirLaListe = () =>
     essayer(async () => {
       const cible = page.genre === "fiche" ? `fiche-${page.numero}` : "ajouter";
@@ -127,9 +125,9 @@ export function App() {
     setVue((vue) => (vue?.page.genre === "liste" ? { ...vue, ...liste } : vue));
   };
   const chercher = (champs: Partial<Criteres>) => essayer(() => relister(champs));
-  const toutReafficher = () => {
+  const toutReafficher = (champs?: Partial<Criteres>) => {
     setRecherche("");
-    chercher(SANS_FILTRE);
+    chercher({ ...SANS_FILTRE, ...champs });
   };
   /** Pose ce filtre, ou l'enlève. */
   const basculer = ({ cle, valeur }: Filtre) => {
@@ -172,6 +170,19 @@ export function App() {
         );
       setMessage(annule ? undefined : note);
       await relister({ page: criteres.current.page });
+    });
+  const masquerLeRappel = (numero: number) =>
+    essayer(async () => {
+      const reponse = await demander("masquer_rappel", { numero });
+      if (reponse.etat === "refusee") return dire(reponse.message);
+      const remettre = async () => {
+        const remise = await demander("remettre_rappel", { numero });
+        if (remise.etat === "refusee") return dire(remise.message);
+        montrer({ ...vue, arrivee: { ...vue.arrivee } }); // avec ce qui était écrit
+      };
+      const geste = { texte: "Annuler", faire: () => essayer(remettre) };
+      const note: Message = { texte: reponse.note, role: "status", geste };
+      montrer({ page: reponse.page, arrivee: { cible: "modifier" } }, note);
     });
   const supprimer = (numero: number) =>
     essayer(async () => {
@@ -222,6 +233,7 @@ export function App() {
             ouvrir={ouvrir}
             remettre={(numero) => deplacer("remettre", numero)}
             chercher={chercher}
+            completer={modifier}
             basculer={basculer}
             toutReafficher={toutReafficher}
             relire={() => relister({ page: criteres.current.page })}
@@ -232,7 +244,7 @@ export function App() {
           <Fiche
             page={page}
             voirLaListe={voirLaListe}
-            modifier={() => modifier(page.numero)}
+            modifier={() => modifier(page.numero, "modifier")}
             archiver={() => deplacer("archiver", page.numero)}
             remettre={() => deplacer("remettre", page.numero)}
             demanderDeSupprimer={() => demanderDeSupprimer(page)}
@@ -246,6 +258,7 @@ export function App() {
             page={page}
             changer={changer}
             abandonner={abandonner}
+            masquerLeRappel={() => page.numero !== null && masquerLeRappel(page.numero)}
             terminer={terminer}
             ouvrirConnue={ouvrirConnue}
             essayer={essayer}
