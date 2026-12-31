@@ -1,21 +1,30 @@
 import { useState } from "react";
 import { Bloc } from "../composants/Bloc";
 import { EnTete } from "../composants/EnTete";
+import { Filtres } from "../composants/Filtres";
 import { Pages } from "../composants/Pages";
 import { Signe } from "../composants/Signes";
 import { Ville } from "../dessins/Ville";
-import type { Criteres, PageListe } from "../pont";
+import type { Criteres, Filtre, PageListe } from "../pont";
 
 type Gestes = {
   ajouter: () => void;
   ouvrir: (numero: number) => void;
   remettre: (numero: number) => void;
   chercher: (champs: Partial<Criteres>) => void;
+  basculer: (filtre: Filtre) => void;
   toutReafficher: () => void;
+  relire: () => Promise<void>;
+  essayer: (geste: () => Promise<void>) => Promise<void>;
 };
 type Props = Gestes & { page: PageListe };
 
 export function Liste({ page, ...gestes }: Props) {
+  const [filtrer, setFiltrer] = useState(false);
+  const fermer = () => {
+    setFiltrer(false);
+    document.getElementById("filtrer")?.focus();
+  };
   return (
     <>
       <EnTete titre={page.titre} suite={page.suite} sous={page.sous} dessin={<Ville />} />
@@ -31,8 +40,20 @@ export function Liste({ page, ...gestes }: Props) {
         ) : (
           <>
             <div className="outils a-droite">
+              <button
+                id="filtrer"
+                type="button"
+                className="bouton"
+                aria-expanded={filtrer}
+                onClick={() => setFiltrer(!filtrer)}
+              >
+                <Signe nom="filtrer" />
+                Filtrer
+              </button>
               <Ajouter aspect="bouton" ajouter={gestes.ajouter} />
             </div>
+            {filtrer && <Filtres page={page} fermer={fermer} {...gestes} />}
+            {page.actifs.length > 0 && <Actifs actifs={page.actifs} {...gestes} />}
             {page.noms.length > 0 ? <Tableau page={page} {...gestes} /> : <Rien {...gestes} />}
           </>
         )}
@@ -47,6 +68,28 @@ function Ajouter({ aspect, ajouter }: Pick<Gestes, "ajouter"> & { aspect: string
     <button id="ajouter" type="button" className={aspect} onClick={ajouter}>
       Ajouter une entreprise
     </button>
+  );
+}
+
+type Poses = Pick<Gestes, "basculer"> & Pick<PageListe, "actifs">;
+
+/** Les filtres posés, à retirer d'un clic même quand le panneau est fermé. */
+function Actifs({ actifs, basculer }: Poses) {
+  return (
+    <div className="actifs">
+      {actifs.map(({ cle, valeur, texte }) => (
+        <button
+          key={`${cle} ${valeur}`}
+          type="button"
+          className="bouton"
+          aria-label={`Retirer le filtre ${texte}`}
+          onClick={() => basculer({ cle, valeur })}
+        >
+          {texte}
+          <Signe nom="croix" />
+        </button>
+      ))}
+    </div>
   );
 }
 

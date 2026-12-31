@@ -29,6 +29,8 @@
   --marge-pied: 14px 6px 4px 20px;
   --marge-rien: 54px 24px;
   --retrait-archivees: 30px;
+  --marge-filtres: 26px 30px 18px;
+  --ecart-case: 9px;
   --retrait-bouton: 22px;
   --ecart-champs: 7px;
   --ecart-pile: 40px;
@@ -45,6 +47,8 @@
   --hauteur-courante: 44px;
   --hauteur-outil: 52px;
   --hauteur-champ: 54px;
+  --hauteur-case: 36px;
+  --hauteur-domaine: 40px;
   --hauteur-rangee: 67px;
   --hauteur-dix: 718px;
   --hauteur-degrade: 900px;
@@ -58,6 +62,7 @@
   --largeur-libelle: 148px;
   --largeur-recherche: 330px;
   --colonnes-liste: minmax(220px, 1.4fr) minmax(170px, 1.2fr) minmax(170px, 1.2fr) 112px;
+  --colonnes-filtres: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.75fr) minmax(0, 1.15fr);
   --largeur-menu-choix: 262px;
   --largeur-menu-large: 340px;
   --hauteur-menu: 352px;
@@ -93,6 +98,7 @@
   --fond-bas: #f3f3f1;
   --panneau: rgba(255, 255, 255, 0.6);
   --champ: rgba(255, 255, 255, 0.5);
+  --papier: #ffffff;
   --survol: rgba(255, 255, 255, 0.85);
   --doux: rgba(28, 29, 26, 0.06);
   --doux-survol: rgba(28, 29, 26, 0.1);
@@ -131,6 +137,7 @@
   --fond-bas: #1d1e1b;
   --panneau: rgba(255, 255, 255, 0.06);
   --champ: rgba(255, 255, 255, 0.07);
+  --papier: #3d3f38;
   --survol: rgba(255, 255, 255, 0.11);
   --doux: rgba(255, 255, 255, 0.085);
   --doux-survol: rgba(255, 255, 255, 0.14);

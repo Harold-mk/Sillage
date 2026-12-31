@@ -12,6 +12,7 @@ import {
   type Criteres,
   demander,
   type Saisie as Ecrit,
+  type Filtre,
   type Page,
   type PageFiche,
   type PageListe,
@@ -117,14 +118,25 @@ export function App() {
     });
   /** La même page, avec d'autres entreprises : ni le clavier ni l'écran ne bougent. */
   const relister = async (champs: Partial<Criteres>) => {
-    criteres.current = { ...criteres.current, page: 1, ...champs };
-    const liste = await demander("lister", criteres.current);
-    setVue((avant) => (avant?.page.genre === "liste" ? { ...avant, ...liste } : avant));
+    const avant = criteres.current;
+    criteres.current = { ...avant, page: 1, ...champs };
+    const liste = await demander("lister", criteres.current).catch((faute) => {
+      criteres.current = avant; // comme à l'écran, qui n'a pas changé
+      throw faute;
+    });
+    setVue((vue) => (vue?.page.genre === "liste" ? { ...vue, ...liste } : vue));
   };
   const chercher = (champs: Partial<Criteres>) => essayer(() => relister(champs));
   const toutReafficher = () => {
     setRecherche("");
     chercher(SANS_FILTRE);
+  };
+  /** Pose ce filtre, ou l'enlève. */
+  const basculer = ({ cle, valeur }: Filtre) => {
+    if (cle === "a_completer") return chercher({ a_completer: !criteres.current.a_completer });
+    const choisis: (string | number)[] = criteres.current[cle];
+    const reste = choisis.filter((choisi) => choisi !== valeur);
+    chercher({ [cle]: reste.length < choisis.length ? reste : [...choisis, valeur] });
   };
   const ecrireLaRecherche = (texte: string) => {
     setRecherche(texte);
@@ -210,7 +222,10 @@ export function App() {
             ouvrir={ouvrir}
             remettre={(numero) => deplacer("remettre", numero)}
             chercher={chercher}
+            basculer={basculer}
             toutReafficher={toutReafficher}
+            relire={() => relister({ page: criteres.current.page })}
+            essayer={essayer}
           />
         )}
         {page.genre === "fiche" && (
