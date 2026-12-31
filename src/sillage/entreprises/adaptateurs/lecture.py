@@ -35,6 +35,7 @@ class LectureEnCours:
     """Le fichier est lu ailleurs. « rendu » reste vide tant que ce n'est pas fini."""
 
     def __init__(self, fichier: Path, journal: Journal) -> None:
+        self.octets = fichier.stat().st_size if fichier.exists() else 0
         self.rendu: Tableau | Rejet | None = None
         self._journal = journal
         self._trop_long = self._abandonnee = False

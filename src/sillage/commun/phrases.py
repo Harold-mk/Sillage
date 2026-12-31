@@ -17,8 +17,8 @@ MOIS = [
     ("novembre", "nov."),
     ("décembre", "déc."),
 ]
-
-
+KILO = 1024
+MEGA = KILO * KILO
 EN_LETTRES = ("zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf")
 
 
@@ -30,6 +30,13 @@ def en_lettres(valeur: int) -> str:
 def nombre(valeur: int) -> str:
     """« 1 500 », avec une espace qui ne se coupe pas en fin de ligne."""
     return f"{valeur:,}".replace(",", "\u202f")
+
+
+def poids(octets: int) -> str:
+    """« 214 Ko » ou « 1,5 Mo », comptés comme Windows les compte."""
+    if octets < MEGA:
+        return f"{-(-octets // KILO)} Ko"  # l'explorateur arrondit au-dessus
+    return f"{octets / MEGA:.1f} Mo".replace(".", ",")
 
 
 def compter(valeur: int, nom: str) -> str:

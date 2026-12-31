@@ -46,6 +46,15 @@ def test_un_petit_nombre_s_ecrit_en_lettres() -> None:
     assert [phrases.en_lettres(valeur) for valeur in (2, 9, 10)] == ["deux", "neuf", "10"]
 
 
+@pytest.mark.exemple("entreprises-55")
+@pytest.mark.parametrize(
+    ("octets", "texte"),
+    [(0, "0 Ko"), (12, "1 Ko"), (214 * 1024, "214 Ko"), (1024 * 1024 * 3 // 2, "1,5 Mo")],
+)
+def test_le_poids_d_un_fichier(octets: int, texte: str) -> None:
+    assert phrases.poids(octets) == texte
+
+
 @pytest.mark.exemple("entreprises-46")
 def test_un_texte_trop_long_s_abrege() -> None:
     assert phrases.abreger("Banque", 6) == "Banque"
