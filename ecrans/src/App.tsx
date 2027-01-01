@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Avis, IMPREVU, type Message } from "./composants/Avis";
+import { useEchap } from "./composants/echap";
 import { Menu } from "./composants/Menu";
 import { Recherche } from "./composants/Recherche";
 import { useSommeil } from "./composants/sommeil";
@@ -88,6 +89,7 @@ export function App() {
     setMessage(undefined);
     if (message?.question) document.getElementById("plus")?.focus();
   };
+  useEchap(message?.question === true, fermerLaQuestion);
   const voirLaListe = (choix: Criteres, cible: string) =>
     essayer(async () => montrer({ ...(await demander("lister", choix)), arrivee: { cible } }));
   const importer = () =>
@@ -105,8 +107,7 @@ export function App() {
       : voirLaListe(criteres.current, "importer");
   const echap = useEffectEvent((touche: KeyboardEvent) => {
     if (touche.key !== "Escape") return;
-    if (message?.question) fermerLaQuestion();
-    else if (vue?.page.genre === "saisie") abandonner();
+    if (vue?.page.genre === "saisie") abandonner();
     else if (vue?.page.genre === "import") quitterLImport(vue.page);
   });
 

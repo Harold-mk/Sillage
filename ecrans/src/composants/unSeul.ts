@@ -1,14 +1,19 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 type Essayer = (geste: () => Promise<void>) => Promise<void>;
 
-/** Un geste à la fois : le second clic d'un double-clic n'envoie rien de plus. */
+/** Un geste à la fois : rien d'autre ne part avant que l'écran montre la réponse au premier. */
 export function useUnSeul(essayer: Essayer): Essayer {
-  const enCours = useRef(false);
+  const etat = useRef<"libre" | "parti" | "répondu">("libre");
+  const [, montrer] = useState({});
+  useLayoutEffect(() => {
+    if (etat.current === "répondu") etat.current = "libre";
+  });
   return async (geste) => {
-    if (enCours.current) return;
-    enCours.current = true;
+    if (etat.current !== "libre") return;
+    etat.current = "parti";
     await essayer(geste);
-    enCours.current = false;
+    etat.current = "répondu";
+    montrer({});
   };
 }

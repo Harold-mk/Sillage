@@ -7,6 +7,7 @@ import {
   type PageFiche,
 } from "../pont";
 import { ChampCourt, REFUS } from "./Champ";
+import { useEchap } from "./echap";
 import { useUnSeul } from "./unSeul";
 
 type Props = {
@@ -168,12 +169,9 @@ export function Contacts({ page, recevoir, essayer }: Props) {
 type Fenetre = { nom: string; echap?: () => void; children: React.ReactNode };
 
 function Cadre({ nom, echap, children }: Fenetre) {
+  useEchap(echap !== undefined, () => echap?.());
   return (
-    <section
-      className="bloc"
-      aria-label={nom}
-      onKeyDown={(touche) => touche.key === "Escape" && echap?.()}
-    >
+    <section className="bloc" aria-label={nom}>
       {children}
     </section>
   );

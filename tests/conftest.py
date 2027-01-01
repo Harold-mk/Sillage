@@ -21,6 +21,22 @@ RACINE = Path(__file__).resolve().parent.parent
 HOTE = RACINE / "tests" / "hote.py"
 JOUR = date(2027, 1, 12)  # la date que Sillage croit être
 TOUCHES = {"Tab": 9, "Enter": 13, "Escape": 27, " ": 32, "ArrowDown": 40, "ArrowUp": 38}
+SUIVRE_LE_CLAVIER = """(() => {
+  if (window.sauts !== undefined) return window.sauts;
+  window.sauts = 0;
+  let voulu = false;
+  const focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (...reglages) {
+    const avant = voulu;
+    voulu = true;
+    focus.apply(this, reglages);
+    voulu = avant;
+  };
+  window.addEventListener("keydown", () => { voulu = true; }, true);
+  window.addEventListener("keyup", () => { voulu = false; }, true);
+  window.addEventListener("focusin", () => { window.sauts += voulu ? 0 : 1; }, true);
+  return 0;
+})()"""
 TEXTES_SAISIS = [
     "nom",
     "taille",
@@ -285,13 +301,20 @@ class Fenetre:
         self.outil("Input.dispatchKeyEvent", type="keyUp", key=lettre)
 
     def aller_a(self, nom: str, touches: int = 12) -> None:
-        """Avance avec Tab jusqu'à l'élément qui porte ce nom, comme au clavier."""
+        """Avance avec Tab jusqu'à l'élément qui porte ce nom, comme au clavier.
+
+        Quand Windows active la fenêtre, le navigateur peut remettre le clavier au début : les
+        touches se recomptent alors, une seule fois. Un saut voulu par la page ne se pardonne pas.
+        """
         actif = "(e => e.getAttribute('aria-label') || e.innerText || '')(document.activeElement)"
         chemin: list[str] = []
-        for _ in range(touches):
+        sauts, limite = self.lire(SUIVRE_LE_CLAVIER, int), touches
+        while len(chemin) < limite:
             chemin.append(self.lire(actif, str).strip())
             if chemin[-1] == nom:
                 return
+            if limite == touches and self.lire("window.sauts", int) > sauts:
+                limite += len(chemin)
             self.touche("Tab")
         pytest.fail(f"« {nom} » ne s'atteint pas au clavier. Chemin suivi : {chemin}")
 
