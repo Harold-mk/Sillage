@@ -1,10 +1,11 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Bloc } from "../composants/Bloc";
 import { ChampChoix, ChampCourt, ChampTexte, TexteLong } from "../composants/Champ";
 import { ChampDomaines } from "../composants/ChampDomaines";
 import { EnTete } from "../composants/EnTete";
 import { Retour } from "../composants/Retour";
 import { Signe } from "../composants/Signes";
+import { useUnSeul } from "../composants/unSeul";
 import { Immeuble } from "../dessins/Immeuble";
 import {
   type Connue,
@@ -41,7 +42,7 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...r
   const { masquerLeRappel, essayer } = reste;
   const { numero, saisie, choix } = page;
   const { nom, taille, type, domaines } = saisie;
-  const enCours = useRef(false);
+  const enregistrerUneFois = useUnSeul(essayer);
   const [connue, setConnue] = useState<Connue>({ connue: null });
   const [autre, setAutre] = useState(false);
   const [refus, setRefus] = useState<Refus>();
@@ -69,11 +70,9 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...r
     if (refus?.champ) document.getElementById(refus.champ)?.focus();
   }, [refus]);
 
-  const enregistrer = async (envoi: FormEvent) => {
+  const enregistrer = (envoi: FormEvent) => {
     envoi.preventDefault();
-    if (enCours.current) return;
-    enCours.current = true;
-    await essayer(async () => {
+    enregistrerUneFois(async () => {
       const reponse = await (numero === null
         ? demander("enregistrer", { ...saisie, autre })
         : demander("modifier", { numero, ...saisie, autre }));
@@ -82,7 +81,6 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...r
       setOuvert((avant) => avant || RESTE.some((champ) => champ === reponse.champ));
       setRefus(reponse);
     });
-    enCours.current = false;
   };
   const ecrire = (champs: Partial<Saisies>) => {
     changer(champs);

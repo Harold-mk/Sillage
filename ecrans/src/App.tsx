@@ -4,6 +4,7 @@ import { Avis, IMPREVU, type Message } from "./composants/Avis";
 import { Menu } from "./composants/Menu";
 import { Recherche } from "./composants/Recherche";
 import { useSommeil } from "./composants/sommeil";
+import { useUnSeul } from "./composants/unSeul";
 import { Erreur } from "./pages/Erreur";
 import { Fiche, Supprimee } from "./pages/Fiche";
 import { Importation } from "./pages/Importation";
@@ -64,6 +65,7 @@ export function App() {
     setMessage((avant) => (avant === IMPREVU ? undefined : avant));
     await geste().catch(() => setMessage(IMPREVU));
   };
+  const changerUneFois = useUnSeul(essayer);
   const dire = (texte: string) => setMessage({ texte, role: "alert" });
   /** Rien n'est enregistré, et rien n'est perdu : « Reprendre » rend tout ce qui était écrit. */
   const abandon = (): Message | undefined => {
@@ -72,7 +74,16 @@ export function App() {
     const geste = { texte: "Reprendre", faire: reprendre };
     return { texte: "Saisie abandonnée.", role: "status", geste };
   };
-  const abandonner = () => vue?.arrivee.avant && montrer(vue.arrivee.avant, abandon());
+  /** La page d'avant se relit : une note ou un domaine a pu changer depuis. */
+  const abandonner = () =>
+    essayer(async () => {
+      const avant = vue?.arrivee.avant;
+      if (!avant) return;
+      const relue = await (avant.page.genre === "fiche"
+        ? demander("ouvrir_fiche", { numero: avant.page.numero })
+        : demander("lister", criteres.current));
+      montrer({ ...relue, arrivee: avant.arrivee }, abandon());
+    });
   const fermerLaQuestion = () => {
     setMessage(undefined);
     if (message?.question) document.getElementById("plus")?.focus();
@@ -193,7 +204,7 @@ export function App() {
       montrer({ ...fiche, arrivee: { cible: "modifier" } }, abandon());
     });
   const deplacer = (action: "archiver" | "remettre", numero: number, annule = false) =>
-    essayer(async () => {
+    changerUneFois(async () => {
       const reponse = await demander(action, { numero });
       if (reponse.etat === "refusee") return dire(reponse.message);
       const retour = action === "archiver" ? "remettre" : "archiver";
@@ -208,7 +219,7 @@ export function App() {
       await relister({ page: criteres.current.page });
     });
   const masquerLeRappel = (numero: number) =>
-    essayer(async () => {
+    changerUneFois(async () => {
       const reponse = await demander("masquer_rappel", { numero });
       if (reponse.etat === "refusee") return dire(reponse.message);
       const remettre = async () => {
@@ -216,12 +227,12 @@ export function App() {
         if (remise.etat === "refusee") return dire(remise.message);
         montrer({ ...vue, arrivee: { ...vue.arrivee } }); // avec ce qui était écrit
       };
-      const geste = { texte: "Annuler", faire: () => essayer(remettre) };
+      const geste = { texte: "Annuler", faire: () => changerUneFois(remettre) };
       const note: Message = { texte: reponse.note, role: "status", geste };
       montrer({ page: reponse.page, arrivee: { cible: "modifier" } }, note);
     });
   const supprimer = (numero: number) =>
-    essayer(async () => {
+    changerUneFois(async () => {
       const reponse = await demander("supprimer", { numero });
       if (reponse.etat === "refusee") return dire(reponse.message);
       montrer({ page: reponse.page, arrivee: { cible: "voir" } });

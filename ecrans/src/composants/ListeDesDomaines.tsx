@@ -1,6 +1,8 @@
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { demander, type PageListe } from "../pont";
+import { useEchap } from "./echap";
 import { Signe } from "./Signes";
+import { useUnSeul } from "./unSeul";
 
 type Domaine = PageListe["domaines"][number];
 type Props = {
@@ -15,6 +17,7 @@ export function ListeDesDomaines({ domaines, children, relire, essayer }: Props)
   const [gardes, setGardes] = useState<Domaine[]>();
   const [nouveau, setNouveau] = useState("");
   const [refus, setRefus] = useState("");
+  const enregistrerUneFois = useUnSeul(essayer);
 
   const montrer = (liste?: Domaine[]) => {
     setGardes(liste);
@@ -22,8 +25,9 @@ export function ListeDesDomaines({ domaines, children, relire, essayer }: Props)
     setRefus("");
     document.getElementById("domaines")?.focus();
   };
+  useEchap(gardes !== undefined, montrer);
   const terminer = (liste: Domaine[]) =>
-    essayer(async () => {
+    enregistrerUneFois(async () => {
       const reponse = await demander("modifier_domaines", {
         numeros: liste.map((domaine) => domaine.numero),
         noms: liste.map((domaine) => domaine.nom),
@@ -39,7 +43,6 @@ export function ListeDesDomaines({ domaines, children, relire, essayer }: Props)
     );
   const clavier = (touche: KeyboardEvent) => {
     if (touche.key === "Enter" && gardes) terminer(gardes);
-    if (touche.key === "Escape") montrer();
   };
 
   return (

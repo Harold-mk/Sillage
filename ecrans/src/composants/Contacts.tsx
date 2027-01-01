@@ -7,6 +7,7 @@ import {
   type PageFiche,
 } from "../pont";
 import { ChampCourt, REFUS } from "./Champ";
+import { useUnSeul } from "./unSeul";
 
 type Props = {
   page: PageFiche;
@@ -22,6 +23,7 @@ export function Contacts({ page, recevoir, essayer }: Props) {
   const [modifie, setModifie] = useState<ContactLu>(); // rien : c'est un nouveau contact
   const [refus, setRefus] = useState("");
   const [actif, setActif] = useState<{ id: string }>(); // où le clavier reprend
+  const enregistrerUneFois = useUnSeul(essayer);
   const contact = page.contacts.find((lu) => lu.numero === choisi) ?? page.contacts[0];
   const autres = page.contacts.filter((lu) => lu !== contact);
 
@@ -36,7 +38,7 @@ export function Contacts({ page, recevoir, essayer }: Props) {
   };
   const revenir = () => passer("lire", contact ? "contact-modifier" : "contact-ajouter");
   const envoyer = (demande: () => Promise<EnregistrementSimple<PageFiche>>) =>
-    essayer(async () => {
+    enregistrerUneFois(async () => {
       const reponse = await demande();
       if (reponse.etat === "refusee") return setRefus(reponse.message);
       recevoir(reponse.page, reponse.note);

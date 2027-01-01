@@ -1241,7 +1241,8 @@ label.champ:focus-within {
   .d-tour:nth-of-type(3n) {
     animation-delay: 0.22s;
   }
-  .page[data-dort] .entete * {
+  /* Seulement ce qui bouge sans fin : un titre qui arrive en pause resterait transparent. */
+  .page[data-dort] .entete :is(.mer > svg, .feuille, .nuage, .branche, .feu, .d-pas) {
     animation-play-state: paused;
   }
   ::view-transition-old(root) {

@@ -74,6 +74,68 @@ def test_la_derniere_frappe_est_la_derniere_gardee(ouvrir: Ouvrir, essai: Essai)
     assert essai.fiche("Société Exemple")["notes"] == note
 
 
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-18")
+@pytest.mark.parametrize("geste", ["Échap", "Annuler", "Entreprises"])
+def test_une_note_reste_apres_une_modification_abandonnee(
+    ouvrir: Ouvrir, essai: Essai, geste: str
+) -> None:
+    """La page d'avant se relit : sinon, la frappe suivante effacerait la note."""
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.remplir("Mes notes", "Préfèrent le mail.")
+    fenetre.cliquer("Modifier la fiche")
+    fenetre.voir("Modifier la fiche.")
+    if geste == "Échap":
+        fenetre.touche("Escape")
+    else:
+        fenetre.cliquer(geste, dans="main")
+    fenetre.voir("Contact à trouver")
+    assert fenetre.valeur("Mes notes") == "Préfèrent le mail."
+    fenetre.attendre(lambda: fenetre.lire(ACTIF, str) == "Modifier la fiche", "le clavier rendu")
+    fenetre.fermer()
+    assert essai.fiche("Société Exemple")["notes"] == "Préfèrent le mail."
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-13")
+def test_un_double_clic_n_ajoute_qu_un_contact(ouvrir: Ouvrir, essai: Essai) -> None:
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.cliquer("Ajouter un contact")
+    fenetre.remplir("Nom", "Sacha Témoin")
+    fenetre.cliquer_deux_fois("Enregistrer")
+    fenetre.voir("À qui écrire Sacha Témoin")
+    fenetre.fermer()
+    assert [contact["nom"] for contact in essai.fiche("Société Exemple")["contacts"]] == [
+        "Sacha Témoin"
+    ]
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-22")
+def test_un_double_clic_supprime_sans_faux_message(ouvrir: Ouvrir, essai: Essai) -> None:
+    essai.ajouter("Société Exemple", contact_nom="Sacha Témoin")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.cliquer("Supprimer")
+    fenetre.voir("Supprimer ce contact ?")
+    fenetre.cliquer_deux_fois("Supprimer")
+    fenetre.voir("Contact à trouver")
+    fenetre.voir("Contact supprimé.")
+    fenetre.choisir("Archiver ou supprimer", "Supprimer")
+    fenetre.voir("Supprimer définitivement la fiche ?")
+    fenetre.cliquer_deux_fois("Supprimer")
+    fenetre.voir("Supprimée.")
+    fenetre.ordre("js", "0")  # la réponse au second clic serait arrivée avant celle-ci
+    assert "Ça n’a pas marché" not in fenetre.texte()
+
+
 @pytest.mark.exigence("QUA-02")
 @pytest.mark.exigence("QUA-03")
 @pytest.mark.exemple("entreprises-06")

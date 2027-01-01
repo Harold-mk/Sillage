@@ -44,6 +44,101 @@ def test_la_recherche_suit_la_frappe(ouvrir: Ouvrir, essai: Essai) -> None:
     assert fenetre.lire(ACTIF, str) == "Chercher une entreprise"
 
 
+@pytest.mark.exigence("ENT-03")
+@pytest.mark.exigence("QUA-02")
+@pytest.mark.exemple("entreprises-24")
+def test_ce_qui_arrive_pendant_la_frappe_se_voit(ouvrir: Ouvrir, essai: Essai) -> None:
+    """La frappe endort les dessins, pas l'apparition du titre ni celle d'un dessin."""
+    for nom in ("Société Exemple", "Ateliers Morvane"):
+        essai.ajouter(nom)
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.outil(
+        "Emulation.setEmulatedMedia",
+        features=[{"name": "prefers-reduced-motion", "value": "no-preference"}],
+    )
+
+    def apparait(quoi: str) -> None:
+        eclat = f"getComputedStyle(document.querySelector('{quoi}')).opacity"
+        fenetre.attendre(lambda: fenetre.lire(eclat, str) == "1", f"{quoi}, bien visible")
+
+    def etats(sans_fin: bool) -> set[str]:
+        """« running » ou « paused », pour ce qui bouge sans fin ou pour ce qui arrive."""
+        egal = "===" if sans_fin else "!=="
+        return set(
+            fenetre.lire(
+                "document.getAnimations().filter((a) => a.effect.target.closest('.entete')"
+                f" && a.effect.getTiming().iterations {egal} Infinity).map((a) => a.playState)",
+                list,
+            )
+        )
+
+    fenetre.remplir("Chercher une entreprise", "exempl")
+    fenetre.lettre("e")
+    fenetre.voir("1 entreprise sur 2.")
+    apparait(".titre > span")
+    assert etats(sans_fin=True) == {"paused"}, "les dessins dorment pendant la frappe"
+
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.lettre("a")
+    fenetre.touche("Enter")
+    fenetre.voir("rejoint ta liste.")
+    apparait(".dessin")
+    assert "running" not in etats(sans_fin=True)
+    assert "paused" not in etats(sans_fin=False)
+
+
+@pytest.mark.exigence("QUA-01")
+@pytest.mark.exemple("entreprises-I9")
+def test_echap_ferme_les_filtres_puis_rien_d_autre(ouvrir: Ouvrir, essai: Essai) -> None:
+    """Ce qui s'est ouvert en dernier se ferme d'abord, où que soit le clavier."""
+    essai.ajouter("Société Exemple", type="PME")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Filtrer")
+    fenetre.cliquer("PME")
+    fenetre.voir("1 entreprise sur 1.")
+    fenetre.cliquer("Modifier la liste")
+    fenetre.cliquer("Supprimer le domaine Médias")  # le clavier n'est plus nulle part
+    fenetre.touche("Escape")
+    fenetre.voir("Modifier la liste")
+    fenetre.voir("Médias")
+    assert fenetre.lire(ACTIF, str) == "Modifier la liste"
+    fenetre.touche("Escape")
+    fenetre.attendre(lambda: "Médias" not in fenetre.texte(), "le panneau fermé")
+    assert fenetre.lire(ACTIF, str) == "Filtrer"
+    fenetre.voir("1 entreprise sur 1.")  # le filtre, lui, reste posé
+    fenetre.touche("Enter")
+    fenetre.voir("Médias")
+    fenetre.touche("Escape")
+    fenetre.attendre(lambda: "Médias" not in fenetre.texte(), "le panneau fermé, depuis son bouton")
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-10")
+def test_la_liste_d_avant_se_relit(ouvrir: Ouvrir, essai: Essai) -> None:
+    """Entre la saisie abandonnée et sa reprise, un domaine a changé de nom."""
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.remplir("Nom", "Ateliers Morvane")
+    fenetre.touche("Escape")
+    fenetre.voir("Saisie abandonnée.")
+    fenetre.cliquer("Filtrer")
+    fenetre.cliquer("Modifier la liste")
+    fenetre.remplir("Nouveau domaine", "Presse")
+    fenetre.cliquer("Terminé")
+    fenetre.voir("Modifier la liste")
+    fenetre.cliquer("Reprendre")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.touche("Escape")
+    fenetre.cliquer("Filtrer")
+    fenetre.voir("Modifier la liste")
+    fenetre.voir("Presse")
+
+
 @pytest.mark.exemple("entreprises-20")
 def test_remettre_depuis_la_liste(ouvrir: Ouvrir, essai: Essai) -> None:
     """La liste reste où elle est, et « Annuler » range de nouveau la fiche."""

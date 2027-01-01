@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { useEchap } from "./echap";
 import { Signe } from "./Signes";
 
 type Props = {
@@ -21,6 +22,7 @@ export function MenuDeroulant({ id, nom, aspect, bouton, large = false, children
     cadre.current?.querySelector("button")?.focus();
   };
 
+  useEchap(ouvert, fermer);
   useEffect(() => {
     if (!ouvert) return;
     const choix = menu.current;
@@ -29,19 +31,11 @@ export function MenuDeroulant({ id, nom, aspect, bouton, large = false, children
     const ailleurs = (geste: PointerEvent | FocusEvent) => {
       if (!cadre.current?.contains(geste.target as Node)) setOuvert(false);
     };
-    const echap = (touche: globalThis.KeyboardEvent) => {
-      if (touche.key !== "Escape") return;
-      touche.stopPropagation(); // la page, elle, reste ouverte
-      setOuvert(false);
-      cadre.current?.querySelector("button")?.focus();
-    };
     window.addEventListener("pointerdown", ailleurs);
     window.addEventListener("focusin", ailleurs);
-    window.addEventListener("keydown", echap, true);
     return () => {
       window.removeEventListener("pointerdown", ailleurs);
       window.removeEventListener("focusin", ailleurs);
-      window.removeEventListener("keydown", echap, true);
     };
   }, [ouvert]);
 

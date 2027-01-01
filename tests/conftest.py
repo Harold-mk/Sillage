@@ -279,6 +279,11 @@ class Fenetre:
         self.outil("Input.dispatchKeyEvent", **commun, **appui)
         self.outil("Input.dispatchKeyEvent", **commun, type="keyUp")
 
+    def lettre(self, lettre: str) -> None:
+        """Une vraie touche, avec sa lettre : « taper » écrit sans passer par le clavier."""
+        self.outil("Input.dispatchKeyEvent", type="keyDown", key=lettre, text=lettre)
+        self.outil("Input.dispatchKeyEvent", type="keyUp", key=lettre)
+
     def aller_a(self, nom: str, touches: int = 12) -> None:
         """Avance avec Tab jusqu'à l'élément qui porte ce nom, comme au clavier."""
         actif = "(e => e.getAttribute('aria-label') || e.innerText || '')(document.activeElement)"
@@ -292,12 +297,16 @@ class Fenetre:
         """Un vrai clic de souris au milieu de l'élément qui porte ce nom."""
         self._cliquer_sur(place(nom, dans), nom)
 
+    def cliquer_deux_fois(self, nom: str, dans: str = "body") -> None:
+        """Le double-clic le plus rapide : le second part avant toute réponse au premier."""
+        self.attendre(lambda: self.ordre("js", place(nom, dans)), f"« {nom} »")
+        self.ordre("js", f"(e => {{ e.click(); e.click(); }})({bouton(nom, dans)}); 0")
+
     def choisir(self, champ: str, *valeurs: str) -> None:
         """Ouvre le menu de ce champ, puis clique sur chaque valeur."""
         debut = json.dumps(champ)
-        self._cliquer_sur(
-            milieu("[aria-haspopup]", f"x.innerText.trim().startsWith({debut})"), champ
-        )
+        menu = premier("[aria-haspopup]", f"x.innerText.trim().startsWith({debut})")
+        self._cliquer_sur(milieu(menu), champ)
         for valeur in valeurs:
             self.cliquer(valeur, dans="[role=menu]")
 
@@ -376,17 +385,29 @@ def lecteurs(fichier: Path) -> str:
     ).stdout.strip()
 
 
+def bouton(nom: str, dans: str = "body") -> str:
+    """Le code qui donne le bouton ou le lien qui porte ce nom, s'il est à l'écran."""
+    condition = f"(x.getAttribute('aria-label') || x.innerText).trim() === {json.dumps(nom)}"
+    return premier(f":is({dans}) :is(button, a)", condition)
+
+
 def place(nom: str, dans: str = "body") -> str:
     """Le code qui donne le milieu d'un bouton ou d'un lien, ou rien s'il n'est pas à l'écran."""
-    condition = f"(x.getAttribute('aria-label') || x.innerText).trim() === {json.dumps(nom)}"
-    return milieu(f":is({dans}) :is(button, a)", condition)
+    return milieu(bouton(nom, dans))
 
 
-def milieu(quoi: str, condition: str) -> str:
-    """Le milieu du premier élément qui convient, amené à l'écran s'il en était sorti."""
+def premier(quoi: str, condition: str) -> str:
+    """Le premier élément affiché qui convient."""
     return (
-        f"(() => {{ const e = [...document.querySelectorAll({json.dumps(quoi)})]"
-        f".find((x) => x.getClientRects().length && {condition});"
+        f"[...document.querySelectorAll({json.dumps(quoi)})]"
+        f".find((x) => x.getClientRects().length && {condition})"
+    )
+
+
+def milieu(element: str) -> str:
+    """Le milieu de cet élément, amené à l'écran s'il en était sorti."""
+    return (
+        f"(() => {{ const e = {element};"
         " if (!e) return null; let r = e.getBoundingClientRect();"
         " if (r.top < 0 || r.bottom > innerHeight - 90) {"
         " e.scrollIntoView({ block: 'center' }); r = e.getBoundingClientRect(); }"

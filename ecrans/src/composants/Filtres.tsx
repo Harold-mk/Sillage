@@ -1,4 +1,5 @@
 import type { Filtre, PageListe } from "../pont";
+import { useEchap } from "./echap";
 import { ListeDesDomaines } from "./ListeDesDomaines";
 
 type Gestes = {
@@ -11,6 +12,7 @@ type Props = Gestes & { page: PageListe; fermer: () => void };
 
 /** Les quatre groupes de filtres. Chaque case répond tout de suite, dans la liste dessous. */
 export function Filtres({ page, fermer, basculer, toutReafficher, relire, essayer }: Props) {
+  useEchap(true, fermer);
   return (
     <section className="panneau" aria-label="Filtres">
       <div className="groupes">
