@@ -1,6 +1,6 @@
 """Les phrases de l'import, dans tous les cas que la spec ne chiffre pas."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -10,8 +10,8 @@ import pytest
 import webview
 
 from conftest import FauxWindows
-from sillage.entreprises.cas_usage.fiche import PC_REFUSE, ContactLu, FicheLue
-from sillage.entreprises.cas_usage.importation import Ecartee, Plan, Rejet, Retenue
+from sillage.entreprises.cas_usage.fiche import PC_REFUSE, Connue, ContactLu, FicheLue
+from sillage.entreprises.cas_usage.importation import MORCEAU, Ecartee, Plan, Rejet, Retenue
 from sillage.entreprises.interface import apercu
 from sillage.entreprises.interface.importation import Fichiers, PontDeLImport
 from sillage.entreprises.regles.fiche import Contact, Fiche
@@ -251,18 +251,32 @@ class Rangement:
     def __getattr__(self, geste: str) -> Any:  # noqa: ANN401
         raise AssertionError(f"ce test n'a pas à appeler « {geste} »")
 
-    def parcourir(self, _: object) -> Plan:
+    def parcourir(self, _: object) -> Any:  # noqa: ANN401
         return self.plans[0]
 
     def importer(self, _: object) -> Plan:
         return self.plans.pop(0)
 
 
-def pont_de(lecture: Lecture) -> PontDeLImport:
+class ListeVide(Rangement):
+    """Une base sans aucune entreprise : l'aperçu se prépare vraiment."""
+
+    def parcourir(self, lire: Callable[[], object]) -> Any:  # type: ignore[override]  # noqa: ANN401
+        return lire()
+
+    def connues(self, _: str) -> list[Connue]:
+        return []
+
+    def domaines(self) -> list[str]:
+        return []
+
+
+def pont_de(lecture: Lecture, rangement: Rangement | None = None) -> PontDeLImport:
     windows = FauxWindows()
     windows.a_ouvrir = Path("a.csv")
     interdit: Any = None
-    return PontDeLImport(Rangement(), Fichiers(lambda _: lecture, interdit), windows, lambda: JOUR)
+    rangement = rangement or Rangement()
+    return PontDeLImport(rangement, Fichiers(lambda _: lecture, interdit), windows, lambda: JOUR)
 
 
 @pytest.mark.exigence("ENT-05")
@@ -274,6 +288,50 @@ def test_importer_deux_fois_de_suite_garde_le_resultat() -> None:
     fait = pont.importer()
     assert fait["page"]["bloc"]["phrase"] == "1 entreprise importée"
     assert pont.importer() == fait, "un second clic, parti trop tôt, ne cache pas le résultat"
+
+
+def etapes(pont: PontDeLImport) -> list[str]:
+    """Ce que l'écran reçoit, demande après demande, jusqu'à ce que l'attente finisse."""
+    vues = [pont.choisir_fichier()["page"]["etape"]]
+    while vues[-1] == "lecture":
+        vues.append(pont.suivre_lecture()["page"]["etape"])
+    return vues
+
+
+@pytest.mark.exigence("SEC-04")
+@pytest.mark.exemple("entreprises-61")
+def test_un_gros_apercu_se_prepare_par_morceaux() -> None:
+    """Entre deux morceaux, « Arrêter la lecture » et tout le reste ont une réponse."""
+    noms = [f"Société Exemple {numero}" for numero in range(2 * MORCEAU)]
+    lignes = tuple(Ligne(rang, Fiche(nom), Contact()) for rang, nom in enumerate(noms, 2))
+    lecture = Lecture(Tableau(lignes))
+    pont = pont_de(lecture, ListeVide())
+    assert etapes(pont) == ["lecture"] * 5 + ["apercu"]
+    assert lecture.abandons == 1, "le temps ne compte plus une fois l'aperçu affiché"
+    assert pont.suivre_lecture()["page"]["groupes"][0]["nombre"].startswith("4\u202f000")
+
+    pont = pont_de(lecture, ListeVide())
+    pont.choisir_fichier()
+    pont.suivre_lecture()
+    assert pont.recommencer()["page"]["etape"] == "choix"
+    assert pont.suivre_lecture()["page"]["etape"] == "choix", "l'aperçu commencé est oublié"
+
+
+@pytest.mark.exigence("SEC-04")
+@pytest.mark.exemple("entreprises-61")
+def test_le_temps_de_l_apercu_compte_aussi() -> None:
+    lignes = tuple(Ligne(rang, Fiche(f"{rang}"), Contact()) for rang in range(2, 2 * MORCEAU))
+    lecture = Lecture(Tableau(lignes))
+    pont = pont_de(lecture, ListeVide())
+    pont.choisir_fichier()
+    assert pont.suivre_lecture()["page"]["etape"] == "lecture"
+    lecture.rendu = Rejet.TROP_LONG
+    page = pont.suivre_lecture()["page"]
+    assert (page["etape"], page["refus"]) == (
+        "choix",
+        "Sillage a arrêté la lecture au bout de 20 secondes. "
+        "Partage ton fichier en deux, puis réessaie.",
+    )
 
 
 @pytest.mark.exigence("SEC-04")

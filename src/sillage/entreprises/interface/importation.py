@@ -9,9 +9,9 @@ from sillage.commun.phrases import poids
 from sillage.entreprises.cas_usage.fiche import PC_REFUSE, Refusee
 from sillage.entreprises.cas_usage.importation import (
     Plan,
+    Prevision,
     Rangement,
     Rejet,
-    apercevoir,
     importer,
 )
 from sillage.entreprises.interface import apercu
@@ -40,10 +40,13 @@ AUCUNE_PAGE_TOURNEE = {"ecartees": 1, "connues": 1, "nouvelles": 1}
 
 
 class Lecture(Protocol):
-    """La lecture d'un fichier, ailleurs. « rendu » reste vide tant que ce n'est pas fini."""
+    """La lecture d'un fichier, ailleurs, et le temps qui reste pour montrer son aperçu."""
 
     octets: int
-    rendu: Tableau | Rejet | None
+
+    @property
+    def rendu(self) -> Tableau | Rejet | None:
+        """Vide tant que la lecture n'est pas finie. Devient un rejet si le temps est passé."""
 
     def abandonner(self) -> None: ...
 
@@ -76,17 +79,22 @@ class PontDeLImport:
         self._windows = windows
         self._aujourd_hui = aujourd_hui
         self._lecture: Lecture | None = None
+        self._prevision: Prevision | None = None
         self._apercu: Apercu | None = None
         self._nom = ""
         self._refus = ""
 
     def recommencer(self) -> Reponse:
         """Une lecture en cours s'arrête, un aperçu s'oublie."""
-        if self._lecture:
-            self._lecture.abandonner()
-        self._lecture = self._apercu = None
+        self._arreter_la_lecture()
+        self._apercu = None
         self._refus = ""
         return self._page()
+
+    def _arreter_la_lecture(self) -> None:
+        if self._lecture:
+            self._lecture.abandonner()
+        self._lecture = self._prevision = None
 
     def choisir_fichier(self) -> Reponse:
         return self._lire(self._windows.choisir_fichier())
@@ -95,15 +103,19 @@ class PontDeLImport:
         return self._lire(self._windows.fichier_depose())
 
     def suivre_lecture(self) -> Reponse:
-        """L'écran le demande jusqu'à ce que la lecture soit finie."""
+        """L'écran le demande jusqu'à l'aperçu. Chaque demande en prépare un morceau."""
         rendu = self._lecture.rendu if self._lecture else None
         if isinstance(rendu, Rejet):
-            self._lecture = None
+            self._arreter_la_lecture()
             self._refus = REFUS[rendu].format(self._nom)
         elif rendu:
-            self._lecture = None
-            plan = apercevoir(self._rangement, rendu.lignes, self._aujourd_hui())
-            self._apercu = Apercu(rendu, plan)
+            self._prevision = self._prevision or Prevision(
+                self._rangement, rendu.lignes, self._aujourd_hui()
+            )
+            plan = self._prevision.avancer()
+            if plan:
+                self._arreter_la_lecture()
+                self._apercu = Apercu(rendu, plan)
         return self._page()
 
     def tourner_apercu(self, ecartees: int, connues: int, nouvelles: int) -> Reponse:

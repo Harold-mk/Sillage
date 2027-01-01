@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import lecteurs
+from conftest import Essai, lecteurs
 from sillage.entreprises.adaptateurs import lecture
 from sillage.entreprises.adaptateurs.lecture import LectureEnCours, lire
 from sillage.entreprises.cas_usage.importation import Rejet
@@ -115,6 +115,43 @@ def test_arreter_une_lecture_arrete_son_programme(tmp_path: Path, journal: Journ
     en_cours.abandonner()
     assert not lecteurs(fichier)
     assert "erreur" not in (tmp_path / "journal.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.exigence("SEC-04")
+@pytest.mark.exemple("entreprises-61")
+def test_sillage_repond_pendant_tout_l_import(essai: Essai, tmp_path: Path) -> None:
+    """Chaque demande attend la précédente : aucune ne doit durer."""
+    fichier = tmp_path / "a.csv"
+    fichier.write_bytes(b"Nom\n" + b"".join(b"%d\n" % numero for numero in range(60_000)))
+    essai.windows.a_ouvrir = fichier
+    page = essai.demander("choisir_fichier")["page"]
+    durees = []
+    while page["etape"] == "lecture":
+        time.sleep(0.02)
+        debut = time.perf_counter()
+        page = essai.demander("suivre_lecture")["page"]
+        durees.append(time.perf_counter() - debut)
+    assert page["etape"] == "apercu"
+    assert max(durees) < 1.5
+
+
+@pytest.mark.exigence("SEC-04")
+@pytest.mark.exemple("entreprises-61")
+def test_le_temps_compte_jusqu_a_l_apercu(
+    tmp_path: Path, journal: Journal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(lecture, "SECONDES", 4.0)
+    fichier = tmp_path / "a.csv"
+    fichier.write_bytes(b"Nom\r\nA")
+    finie, oubliee = (LectureEnCours(fichier, journal) for _ in range(2))
+    assert isinstance(attendre(finie), Tableau)
+    assert isinstance(attendre(oubliee), Tableau)
+    finie.abandonner()
+    fin = time.monotonic() + 10
+    while oubliee.rendu != Rejet.TROP_LONG:
+        assert time.monotonic() < fin, "le temps ne compte plus une fois le fichier lu"
+        time.sleep(0.05)
+    assert isinstance(finie.rendu, Tableau)
 
 
 @pytest.mark.exigence("SEC-04")

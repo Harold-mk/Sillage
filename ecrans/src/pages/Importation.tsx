@@ -17,7 +17,8 @@ type Props = {
   voirTout: () => void;
   essayer: (geste: () => Promise<void>) => Promise<void>;
 };
-const ENTRE_DEUX = 250; // une lecture plus courte ne s'affiche même pas
+const DEBUT = 250; // une lecture plus courte ne s'affiche même pas
+const ENTRE_DEUX = 50; // l'aperçu d'un gros fichier avance à chaque demande
 const COLONNES = [
   ["Identité", "Nom, groupe, SIREN, site web"],
   ["Catégories", "Taille, type, domaine, technologies"],
@@ -54,7 +55,7 @@ export function Importation({ page, recevoir, annoncer, voirLaListe, essayer, ..
     essayer(async () => {
       let suite = (await demander(action, {})).page;
       if (suite.etape === "lecture") {
-        await new Promise((fini) => setTimeout(fini, ENTRE_DEUX));
+        await new Promise((fini) => setTimeout(fini, DEBUT));
         suite = (await demander("suivre_lecture", {})).page;
       }
       recevoir(suite);

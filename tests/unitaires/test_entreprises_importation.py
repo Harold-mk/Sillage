@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
+from itertools import product
 from typing import Any
 
 import pytest
@@ -144,6 +145,79 @@ def test_entre_deux_homonymes_le_premier_se_complete() -> None:
     )
     complete = ContactLu(3, replace(SACHA, fonction="Recrutement"))
     assert retenue.fiche.contacts == (complete, contacts[1])
+
+
+def numeroter(retenue: Retenue) -> FicheLue:
+    """La fiche telle que la base la rendra : chaque contact y a son numéro."""
+    contacts = [
+        replace(lu, numero=lu.numero or rang) for rang, lu in enumerate(retenue.fiche.contacts, 100)
+    ]
+    return replace(retenue.fiche, numero=7, contacts=tuple(contacts))
+
+
+@pytest.mark.exigence("ENT-07")
+@pytest.mark.exemple("entreprises-42")
+@pytest.mark.parametrize("connus", [(), ("m",), ("n",), ("m", "n"), ("n", "m"), ("x", "m")])
+def test_le_second_import_ne_change_jamais_rien(connus: tuple[str, ...]) -> None:
+    """Toutes les suites de trois lignes : une dit la fonction, une le téléphone, une ni l'un ni
+    l'autre. Une ligne qui changerait de contact remplirait chez lui un champ vide."""
+    possibles = {
+        "m": Contact(mail="m@example.com"),
+        "n": Contact("Noa Modèle"),
+        "x": Contact("Sacha Témoin", mail="x@example.com"),
+    }
+    depart = FicheLue(
+        7, DEPART, tuple(ContactLu(3 + rang, possibles[qui]) for rang, qui in enumerate(connus))
+    )
+    noms, mails = ("", "Noa Modèle", "Sacha Témoin"), ("", "m@example.com", "x@example.com")
+    dits = [Contact(nom, mail=mail) for nom, mail in product(noms, mails) if nom or mail]
+    plus = [{"fonction": "Recrutement"}, {"telephone": "0639980001"}, {}]
+    for un, deux, trois, tour in product(dits, dits, dits, range(3)):
+        suite = [replace(dit, **plus[tour - rang]) for rang, dit in enumerate((un, deux, trois))]
+        lignes = [ligne(numero, DEPART.nom, dit) for numero, dit in enumerate(suite, 2)]
+        premier = seule(lignes, depart)
+        second = seule(lignes, numeroter(premier))
+        assert second.ajouts == (), suite
+        cles = [cle for lu in premier.fiche.contacts for cle in cles_du_contact(lu.contact)]
+        assert len(cles) == len(set(cles)), suite
+
+
+@pytest.mark.exigence("ENT-07")
+@pytest.mark.exemple("entreprises-44")
+@pytest.mark.parametrize("connu", [None, Contact(mail="sacha@example.com")])
+def test_une_ligne_reunit_une_adresse_et_un_nom(connu: Contact | None) -> None:
+    """Une ligne n'a que l'adresse, une autre que le nom, la dernière dit que c'est elle."""
+    depart = FicheLue(7, DEPART, (ContactLu(3, connu),) if connu else ())
+    lignes = [
+        ligne(2, DEPART.nom, Contact("", "Recrutement", "sacha@example.com")),
+        ligne(3, DEPART.nom, Contact("Sacha Témoin", "Accueil", telephone="0639980001")),
+        ligne(4, DEPART.nom, SACHA),
+    ]
+    retenue = seule(lignes, depart)
+    attendu = Contact("Sacha Témoin", "Recrutement", "sacha@example.com", "0639980001")
+    assert retenue.fiche.contacts == (ContactLu(3 if connu else 0, attendu),)
+    assert retenue.remarques == (
+        "Garde « Recrutement », la ligne 3 dit « Accueil ».",
+        "Trois lignes portent ce nom : Sillage les réunit.",
+    )
+
+
+@pytest.mark.exigence("ENT-07")
+@pytest.mark.exemple("entreprises-44")
+def test_deux_contacts_notes_restent_deux() -> None:
+    """L'un a l'adresse et l'autre le nom : Sillage ne supprime rien, il le dit."""
+    contacts = (ContactLu(3, Contact(mail="sacha@example.com")), ContactLu(4, Contact("Sacha T.")))
+    dit = Contact("Sacha T.", mail="sacha@example.com", telephone="0639980001")
+    retenue = seule([ligne(2, DEPART.nom, dit)], FicheLue(7, DEPART, contacts))
+    assert [lu.contact for lu in retenue.fiche.contacts] == [
+        Contact(mail="sacha@example.com", telephone="0639980001"),
+        Contact("Sacha T."),
+    ]
+    assert retenue.ajouts == ("le téléphone de sacha@example.com",)
+    assert retenue.remarques == (
+        "Garde « sacha@example.com » et « Sacha T. » comme deux contacts,"
+        " ton fichier n’en fait qu’un.",
+    )
 
 
 @pytest.mark.exigence("ENT-06")

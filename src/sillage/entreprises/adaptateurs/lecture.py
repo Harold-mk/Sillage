@@ -32,11 +32,11 @@ class LectureError(Exception):
 
 
 class LectureEnCours:
-    """Le fichier est lu ailleurs. « rendu » reste vide tant que ce n'est pas fini."""
+    """Le fichier est lu ailleurs. Le temps compte jusqu'à « abandonner », aperçu compris."""
 
     def __init__(self, fichier: Path, journal: Journal) -> None:
         self.octets = fichier.stat().st_size if fichier.exists() else 0
-        self.rendu: Tableau | Rejet | None = None
+        self._recu: Tableau | Rejet | None = None
         self._journal = journal
         self._trop_long = self._abandonnee = False
         self._programme = subprocess.Popen(  # noqa: S603  (Sillage lui-même, sans interpréteur)
@@ -51,8 +51,14 @@ class LectureEnCours:
         self._attente = threading.Thread(target=self._recevoir, daemon=True)
         self._attente.start()
 
+    @property
+    def rendu(self) -> Tableau | Rejet | None:
+        """Vide tant que la lecture n'est pas finie."""
+        return Rejet.TROP_LONG if self._trop_long else self._recu
+
     def abandonner(self) -> None:
         self._abandonnee = True
+        self._minuterie.cancel()
         self._programme.kill()
         self._attente.join()
 
@@ -63,11 +69,8 @@ class LectureEnCours:
     def _recevoir(self) -> None:
         with self._programme as programme:
             recu = programme.stdout.read() if programme.stdout else b""
-        self._minuterie.cancel()
-        if self._trop_long:
-            self.rendu = Rejet.TROP_LONG
-        elif not self._abandonnee:
-            self.rendu = self._comprendre(recu)
+        if not self._trop_long and not self._abandonnee:
+            self._recu = self._comprendre(recu)
 
     def _comprendre(self, recu: bytes) -> Tableau | Rejet:
         try:

@@ -95,9 +95,9 @@ class FichesSqlite:
                 self._inserer_contact(lue.numero, contact)
         self._journal.noter(Fait.ENTREPRISE_MODIFIEE, numero=lue.numero)
 
-    def parcourir(self, prevoir: Callable[[], Plan]) -> Plan:
+    def parcourir[T](self, lire: Callable[[], T]) -> T:
         with lecture_d_ensemble(self._base):
-            return prevoir()
+            return lire()
 
     def importer(self, prevoir: Callable[[], Plan]) -> Plan:
         with en_une_fois(self._base, self._journal):

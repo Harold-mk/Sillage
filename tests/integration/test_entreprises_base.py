@@ -14,7 +14,7 @@ from sillage.entreprises.adaptateurs.liste import ListeSqlite
 from sillage.entreprises.cas_usage import fiche as gestes
 from sillage.entreprises.cas_usage.domaines import Changements
 from sillage.entreprises.cas_usage.fiche import Connue, Enregistree, Refusee
-from sillage.entreprises.cas_usage.importation import Plan, apercevoir, importer
+from sillage.entreprises.cas_usage.importation import Plan, Prevision, importer
 from sillage.entreprises.regles.fiche import Contact, Fiche
 from sillage.entreprises.regles.liste import Domaine, Entreprise
 from sillage.entreprises.regles.tableau import Ligne
@@ -197,7 +197,7 @@ def test_un_import_se_range_comme_il_a_ete_prevu(
         Ligne(4, nouvelle, noa),
         Ligne(5, Fiche("Ateliers Morvane"), PERSONNE),
     ]
-    prevu = apercevoir(fiches, lignes, jour)
+    prevu = Prevision(fiches, lignes, jour).avancer()
     assert fiches.connues("ateliers morvane") == [], "un aperçu n'enregistre rien"
     assert importer(fiches, lignes, jour) == prevu
     lue = fiches.lire(connue)
