@@ -72,12 +72,25 @@ def montrer(
             " Ce que tu as noté n’est jamais écrasé.",
         ),
         ([CHANGEE], [], "1 déjà connue. Ce que tu as noté n’est jamais écrasé."),
+        (
+            [retenue(7, "le site web", a_completer=True)],
+            [COMPLETE, INCOMPLETE],
+            "2 nouvelles, dont 1 à compléter plus tard, et 1 déjà connue."
+            " Ce que tu as noté n’est jamais écrasé.",
+        ),
     ],
 )
 def test_pret_a_importer(connues: list[Retenue], nouvelles: list[Retenue], texte: str) -> None:
     page = montrer(connues=connues, nouvelles=nouvelles)
     assert page["bloc"]["texte"] == texte
     assert [bouton["cle"] for bouton in page["bloc"]["boutons"]] == ["importer", "changer"]
+
+
+@pytest.mark.exigence("ENT-06")
+@pytest.mark.exemple("entreprises-53")
+def test_chaque_ligne_laissee_de_cote_compte() -> None:
+    page = montrer([ecartee(8, 9, nom="Société Exemple"), ecartee(12)], nouvelles=[COMPLETE])
+    assert page["suite"] == "1 ligne sur 4."
 
 
 @pytest.mark.exigence("ENT-07")

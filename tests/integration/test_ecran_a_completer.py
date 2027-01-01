@@ -64,6 +64,7 @@ def test_masquer_puis_annuler_rend_la_saisie(ouvrir: Ouvrir, essai: Essai) -> No
     assert str(fenetre.lire(ACTIF, str)).startswith("completer-")
     fenetre.fermer()
     assert essai.fiche("Société Exemple")["infos"] == []
+    assert essai.lister()["a_completer"]["nombre"] == "1 fiche", "le rappel est revenu"
 
 
 @pytest.mark.exigence("QUA-02")
@@ -82,3 +83,20 @@ def test_les_fiches_a_completer_se_lisent(ouvrir: Ouvrir, essai: Essai, theme: s
     fenetre.cliquer("Compléter")
     fenetre.voir("Il manque la taille, le type et le domaine")
     controler_l_ecran(fenetre, "formulaire à compléter")
+
+
+@pytest.mark.exigence("ENT-10")
+@pytest.mark.exemple("entreprises-65")
+def test_le_refus_du_pc_garde_le_rappel(ouvrir: Ouvrir, essai: Essai) -> None:
+    importees(essai, "Société Exemple")
+    essai.fichier.chmod(0o400)
+    try:
+        fenetre = ouvrir()
+        fenetre.cliquer("Compléter", dans=".tableau")
+        fenetre.voir("Il manque la taille, le type et le domaine")
+        fenetre.cliquer("Masquer le rappel")
+        fenetre.voir("Pas enregistré : ton PC refuse l’écriture.")
+        fenetre.voir("Il manque la taille, le type et le domaine")
+        fenetre.fermer()
+    finally:
+        essai.fichier.chmod(0o600)

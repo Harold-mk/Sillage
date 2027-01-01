@@ -176,3 +176,123 @@ def test_la_fiche_se_lit(ouvrir: Ouvrir, essai: Essai, theme: str) -> None:
     controler_l_ecran(fenetre, "modification")
     fenetre.choisir("Domaine")
     controler_l_ecran(fenetre, "menu des domaines")
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-16")
+@pytest.mark.exemple("entreprises-17")
+def test_modifier_et_supprimer_le_contact_choisi(ouvrir: Ouvrir, essai: Essai) -> None:
+    """Pas le premier de la fiche, et sans en ajouter un autre."""
+    numero = essai.ajouter("Société Exemple", contact_nom="Sacha Témoin")
+    vide = dict.fromkeys(("fonction", "mail", "telephone"), "")
+    for nom in ("Noa Modèle", "Alix Exemple"):
+        essai.demander("ajouter_contact", entreprise=numero, nom=nom, **vide)
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.cliquer("Noa Modèle")
+    fenetre.voir("À qui écrire Noa Modèle")
+    fenetre.cliquer("Modifier")
+    fenetre.voir("Modifier ce contact")
+    assert fenetre.valeur("Nom") == "Noa Modèle"
+    fenetre.remplir("Fonction", "Recrutement")
+    fenetre.cliquer("Enregistrer")
+    fenetre.voir("À qui écrire Noa Modèle Recrutement")
+    fenetre.cliquer("Alix Exemple")
+    fenetre.voir("À qui écrire Alix Exemple")
+    fenetre.cliquer("Supprimer")
+    fenetre.voir("Supprimer ce contact ? Alix Exemple")
+    fenetre.cliquer("Supprimer")
+    fenetre.voir("Contact supprimé.")
+    fenetre.fermer()
+    contacts = essai.fiche("Société Exemple")["contacts"]
+    assert [(contact["nom"], contact["fonction"]) for contact in contacts] == [
+        ("Sacha Témoin", ""),
+        ("Noa Modèle", "Recrutement"),
+    ]
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-65")
+def test_le_refus_du_pc_se_dit_partout(ouvrir: Ouvrir, essai: Essai) -> None:
+    refus = "Pas enregistré : ton PC refuse l’écriture."
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    essai.fichier.chmod(0o400)
+    try:
+        fenetre = ouvrir()
+        fenetre.cliquer("Société Exemple")
+        fenetre.choisir("Archiver ou supprimer", "Archiver")
+        fenetre.voir(refus)
+        fenetre.cliquer("Fermer")
+        fenetre.choisir("Archiver ou supprimer", "Supprimer")
+        fenetre.cliquer("Supprimer", dans=".avis")
+        fenetre.voir(refus)
+        fenetre.voir("Société Exemple. Fiche à remplir")
+        fenetre.fermer()
+    finally:
+        essai.fichier.chmod(0o600)
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-20")
+def test_une_fiche_archivee_ne_s_archive_plus(ouvrir: Ouvrir, essai: Essai) -> None:
+    essai.demander("archiver", numero=essai.ajouter("Société Exemple"))
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("1 archivée")
+    fenetre.cliquer("Société Exemple")
+    fenetre.voir("Remettre dans la liste")
+    fenetre.choisir("Archiver ou supprimer")
+    fenetre.voir("Archiver ou supprimer Supprimer")
+
+
+@pytest.mark.exigence("QUA-01")
+@pytest.mark.exemple("entreprises-20")
+@pytest.mark.parametrize("sortie", ["un clic dans le vide", "Tab"])
+def test_un_menu_quitte_se_ferme(ouvrir: Ouvrir, essai: Essai, sortie: str) -> None:
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.choisir("Archiver ou supprimer")
+    menu = "document.querySelector('[role=menu]') !== null"
+    fenetre.attendre(lambda: fenetre.lire(menu, bool), "le menu ouvert")
+    if sortie == "Tab":
+        fenetre.touche("Tab")
+        fenetre.touche("Tab")
+    else:
+        titre = "document.querySelector('h1').getBoundingClientRect()"
+        x, y = fenetre.lire(f"[{titre}.x + 4, {titre}.y + 4]", list)
+        for genre in ("mousePressed", "mouseReleased"):
+            fenetre.outil(
+                "Input.dispatchMouseEvent", type=genre, x=x, y=y, button="left", clickCount=1
+            )
+    fenetre.attendre(lambda: not fenetre.lire(menu, bool), "le menu fermé")
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-18")
+def test_une_demande_attend_celle_d_avant(ouvrir: Ouvrir, essai: Essai) -> None:
+    """La première note part en retard : la seconde ne passe pas devant."""
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.voir("Contact à trouver")
+    fenetre.ordre(
+        "js",
+        """(() => {
+          const api = window.pywebview.api, demander = api.demander;
+          api.demander = async (message) => {
+            if (message.notes === "Une") await new Promise((fini) => setTimeout(fini, 400));
+            return demander(message);
+          };
+        })()""",
+    )
+    fenetre.remplir("Mes notes", "Une")
+    fenetre.taper(" note")
+    fenetre.cliquer("Entreprises", dans="main")
+    fenetre.voir("1 entreprise.")
+    fenetre.fermer()
+    assert essai.fiche("Société Exemple")["notes"] == "Une note"

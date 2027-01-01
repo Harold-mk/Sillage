@@ -294,3 +294,13 @@ def test_deux_domaines_echangent_leurs_noms(fiches: FichesSqlite, liste: ListeSq
     assert (apres[banque], apres[sante], medias in apres) == ("Santé", "Banque", False)
     assert "Mer" in apres.values()
     assert fiches.lire(numero).fiche.domaines == ("Santé",)
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-66")
+def test_une_note_trop_longue_se_refuse(fiches: FichesSqlite) -> None:
+    numero = ajouter(fiches, EXEMPLE)
+    assert gestes.noter(fiches, numero, "a" * 5000) == Enregistree(numero)
+    refus = Refusee("Ce texte est trop long : 5\u202f000 caractères au plus.")
+    assert gestes.noter(fiches, numero, "b" * 5001) == refus
+    assert fiches.lire(numero).fiche.notes == "a" * 5000

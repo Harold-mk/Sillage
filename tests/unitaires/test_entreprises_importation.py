@@ -88,6 +88,15 @@ def test_une_difference_se_dit(
     assert (rendu.gardes == ()) is pareil
 
 
+@pytest.mark.exigence("ENT-07")
+@pytest.mark.exemple("entreprises-44")
+def test_un_telephone_se_compare_sans_ses_espaces() -> None:
+    note = Contact("Sacha Témoin", telephone="06 39 98 00 01")
+    assert completer(note, Contact(telephone="0639980001")).gardes == ()
+    autre = completer(note, Contact(telephone="0639980002"))
+    assert autre.gardes == (Garde("06 39 98 00 01", "0639980002"),)
+
+
 @pytest.mark.exemple("entreprises-40")
 def test_ce_que_l_apercu_cite_reste_court() -> None:
     long = completer(replace(DEPART, notes="a" * 99), replace(DEPART, notes="Une\nnote"))

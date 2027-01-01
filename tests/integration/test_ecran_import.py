@@ -185,3 +185,56 @@ def test_enregistrer_le_modele(ouvrir: Ouvrir, tmp_path: Path) -> None:
     fenetre.cliquer("Télécharger le modèle")
     fenetre.voir("est sans doute ouvert dans Excel. Ferme-le, puis réessaie.")
     modele.chmod(0o600)
+
+
+@pytest.mark.exigence("ENT-05")
+@pytest.mark.exemple("entreprises-40")
+def test_un_double_clic_n_ouvre_qu_une_fenetre_de_windows(ouvrir: Ouvrir) -> None:
+    fenetre = ouvrir()
+    fenetre.cliquer("Importer un fichier")
+    fenetre.voir("Choisis ton fichier.")
+    fenetre.ordre(
+        "js",
+        """(() => {
+          const api = window.pywebview.api, demander = api.demander;
+          window.choix = 0;
+          api.demander = (message) => {
+            window.choix += message.action === "choisir_fichier";
+            return demander(message);
+          };
+        })()""",
+    )
+    cadre = "document.getElementById('choisir').getBoundingClientRect()"
+    x, y = fenetre.lire(f"[{cadre}.x + 20, {cadre}.y + 20]", list)
+    for clic in (1, 2):
+        for genre in ("mousePressed", "mouseReleased"):
+            fenetre.outil(
+                "Input.dispatchMouseEvent", type=genre, x=x, y=y, button="left", clickCount=clic
+            )
+    fenetre.cliquer("Télécharger le modèle")  # les demandes d'avant ont eu leur réponse
+    assert fenetre.lire("window.choix", int) == 1
+
+
+@pytest.mark.exigence("SEC-04")
+@pytest.mark.exemple("entreprises-I8")
+def test_lacher_a_cote_ne_fait_rien(ouvrir: Ouvrir, tmp_path: Path) -> None:
+    fichier = ecrire(tmp_path, "a.csv", "Nom", "Société Exemple")
+    donnees = {"items": [], "files": [str(fichier)], "dragOperationsMask": 1}
+    fenetre = ouvrir()
+    fenetre.cliquer("Importer un fichier")
+    fenetre.voir("Dépose ton fichier ici")
+    fenetre.ordre(
+        "js",
+        "window.lache = ''; window.addEventListener('drop', (e) =>"
+        " { window.lache = `retenu : ${e.defaultPrevented}`; }); 0",
+    )
+    for genre in ("dragEnter", "dragOver"):
+        fenetre.outil("Input.dispatchDragEvent", type=genre, x=40, y=500, data=donnees)
+    fenetre.ordre(
+        "js",
+        "document.body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true,"
+        " dataTransfer: (() => { const d = new DataTransfer();"
+        " d.items.add(new File(['Nom'], 'a.csv')); return d; })() })); 0",
+    )
+    assert fenetre.lire("window.lache", str) == "retenu : true"
+    fenetre.voir("Importer. Choisis ton fichier.")

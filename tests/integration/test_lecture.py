@@ -5,6 +5,7 @@ import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -189,3 +190,25 @@ def test_un_programme_qui_ne_repond_pas(
     monkeypatch.setattr(sys, "executable", "C:/Windows/System32/whoami.exe")
     assert attendre(LectureEnCours(fichier, journal)) == Rejet.ILLISIBLE
     assert "LectureError" in (tmp_path / "journal.txt").read_text(encoding="utf-8")
+
+
+@pytest.mark.exigence("SEC-04")
+@pytest.mark.exemple("entreprises-I4")
+def test_la_lecture_est_isolee_et_sans_fenetre(
+    tmp_path: Path, journal: Journal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un « csv.py » posé à côté du fichier ne s'exécute pas, et aucune fenêtre noire ne s'ouvre."""
+    (tmp_path / "csv.py").write_text("raise SystemExit", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    reglages: list[int] = []
+
+    class Surveille(subprocess.Popen[bytes]):
+        def __init__(self, commande: list[str], creationflags: int = 0, **autres: Any) -> None:  # noqa: ANN401
+            reglages.append(creationflags)
+            super().__init__(commande, creationflags=creationflags, **autres)
+
+    monkeypatch.setattr(subprocess, "Popen", Surveille)
+    fichier = tmp_path / "a.csv"
+    fichier.write_bytes(b"Nom\r\nA")
+    assert isinstance(attendre(LectureEnCours(fichier, journal)), Tableau)
+    assert reglages == [subprocess.CREATE_NO_WINDOW]

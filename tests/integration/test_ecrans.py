@@ -209,3 +209,113 @@ def test_le_champ_a_corriger_devient_actif(ouvrir: Ouvrir) -> None:
     fenetre.attendre(lambda: fenetre.lire("document.activeElement.id", str) == "siren", "le SIREN")
     lie = "document.getElementById(document.activeElement.getAttribute('aria-describedby'))"
     assert "9 chiffres" in fenetre.lire(f"{lie}.innerText", str)
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-11")
+def test_un_domaine_se_retire_et_ne_se_double_pas(ouvrir: Ouvrir, essai: Essai) -> None:
+    essai.ajouter("Société Exemple", domaines=["Énergie", "Santé"], technologies="Python")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.cliquer("Modifier la fiche")
+    fenetre.voir("Modifier la fiche.")
+    fenetre.voir("Domaine Énergie, Santé")
+    assert fenetre.valeur("Technologies") == "Python", "« Le reste » est déjà déplié"
+    fenetre.choisir("Domaine", "Énergie")
+    fenetre.voir("Domaine Santé")
+    fenetre.remplir("Nouveau domaine", "sante", dans="[role=menu]")
+    fenetre.touche("Enter")
+    fenetre.attendre(
+        lambda: not fenetre.valeur("Nouveau domaine", dans="[role=menu]"), "le domaine reconnu"
+    )
+    assert "Santé, Santé" not in fenetre.texte()
+    fenetre.touche("Escape")
+    fenetre.cliquer("Enregistrer")
+    fenetre.voir("Modifications enregistrées.")
+    fenetre.fermer()
+    [domaine] = [
+        info["texte"]
+        for info in essai.fiche("Société Exemple")["infos"]
+        if info["titre"] == "Domaine"
+    ]
+    assert domaine == "Santé"
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-10")
+def test_reprendre_quelle_que_soit_la_sortie(ouvrir: Ouvrir, essai: Essai) -> None:
+    """Par le menu, par la recherche ou par « Ouvrir sa fiche ». Mais jamais pour rien."""
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+
+    def reprendre(activite: str) -> None:
+        fenetre.voir("Saisie abandonnée.")
+        fenetre.cliquer("Reprendre")
+        fenetre.voir("Ce que tu sais d’eux")
+        assert fenetre.valeur("Activité") == activite
+
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.touche("Escape")
+    fenetre.voir("1 entreprise.")
+    assert "Saisie abandonnée." not in fenetre.texte(), "rien n'était écrit"
+
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.remplir("Activité", "Leur activité.")
+    fenetre.cliquer("Entreprises", dans="nav")
+    reprendre("Leur activité.")
+    fenetre.remplir("Chercher une entreprise", "exemple")
+    fenetre.touche("Enter")
+    fenetre.voir("1 entreprise sur 1.")
+    reprendre("Leur activité.")
+    fenetre.remplir("Nom", "societe exemple")
+    fenetre.cliquer("Ouvrir sa fiche")
+    fenetre.voir("Contact à trouver")
+    reprendre("Leur activité.")
+    fenetre.fermer()
+    assert essai.noms() == ["Société Exemple"]
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-12")
+def test_un_refus_part_des_qu_on_corrige(ouvrir: Ouvrir) -> None:
+    fenetre = ouvrir()
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.cliquer("Enregistrer")
+    fenetre.voir("Il manque le nom.")
+    fenetre.remplir("Nom", "S")
+    fenetre.attendre(lambda: "Il manque le nom." not in fenetre.texte(), "le refus effacé")
+
+
+@pytest.mark.exemple("socle-08")
+def test_un_nom_change_oublie_la_reponse_d_avant(ouvrir: Ouvrir, essai: Essai) -> None:
+    """La réponse pour l'ancien nom arrive, celle pour le nouveau tarde."""
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Ajouter une entreprise")
+    fenetre.voir("Qui est-ce ?")
+    fenetre.ordre(
+        "js",
+        """(() => {
+          const api = window.pywebview.api, demander = api.demander;
+          const libre = new Promise((laisser) => { window.laisser = laisser; });
+          api.demander = async (message) => {
+            if (message.nom === "Société Exemple") await libre;
+            if (message.nom === "Société Exemple Bis") {
+              window.suivante = true;
+              await new Promise(() => undefined);
+            }
+            return demander(message);
+          };
+        })()""",
+    )
+    fenetre.taper("Société Exemple")
+    fenetre.taper(" Bis")
+    fenetre.ordre("js", "window.laisser()")
+    fenetre.attendre(lambda: fenetre.ordre("js", "window.suivante"), "la demande suivante partie")
+    fenetre.ordre("js", "new Promise((fini) => requestAnimationFrame(fini)); 0")
+    assert "Déjà dans ta liste" not in fenetre.texte()

@@ -1,6 +1,8 @@
 """La liste dans la vraie fenêtre : la recherche, les pages, les archivées, les deux thèmes."""
 
+import sqlite3
 from collections.abc import Callable
+from contextlib import closing
 
 import pytest
 
@@ -111,8 +113,10 @@ def test_echap_ferme_les_filtres_puis_rien_d_autre(ouvrir: Ouvrir, essai: Essai)
     fenetre.voir("1 entreprise sur 1.")  # le filtre, lui, reste posé
     fenetre.touche("Enter")
     fenetre.voir("Médias")
+    fenetre.remplir("Chercher une entreprise", "exemple")
     fenetre.touche("Escape")
-    fenetre.attendre(lambda: "Médias" not in fenetre.texte(), "le panneau fermé, depuis son bouton")
+    fenetre.attendre(lambda: "Médias" not in fenetre.texte(), "le panneau fermé, depuis ailleurs")
+    assert fenetre.valeur("Chercher une entreprise") == "exemple"
 
 
 @pytest.mark.exigence("ENT-01")
@@ -246,3 +250,62 @@ def test_modifier_la_liste_des_domaines(ouvrir: Ouvrir, essai: Essai) -> None:
     assert "Médias" not in fenetre.texte()
     fenetre.fermer()
     assert "Cybersécurité" in essai.domaines()
+
+
+@pytest.mark.exigence("ENT-03")
+@pytest.mark.exemple("entreprises-23")
+@pytest.mark.exemple("entreprises-30")
+def test_un_filtre_ramene_a_la_premiere_page(ouvrir: Ouvrir, essai: Essai) -> None:
+    for numero in range(1, 13):
+        essai.ajouter(f"Société Exemple {numero:02}", type="PME")
+    essai.ajouter("Ateliers Morvane", type="start-up")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Suivante")
+    fenetre.voir("11 à 13 sur 13")
+    fenetre.cliquer("Filtrer")
+    fenetre.cliquer("PME")
+    fenetre.voir("1 à 10 sur 12")
+    fenetre.cliquer("Société Exemple 01")
+    fenetre.voir("Contact à trouver")
+    fenetre.remplir("Chercher une entreprise", "morvane")
+    fenetre.touche("Enter")
+    fenetre.voir("1 entreprise sur 13.")  # une start-up : le filtre « PME » est oublié
+
+
+@pytest.mark.exigence("ENT-03")
+@pytest.mark.exemple("entreprises-26")
+def test_un_filtre_qui_echoue_ne_reste_pas(ouvrir: Ouvrir, essai: Essai) -> None:
+    for nom, genre in (("Société A", "PME"), ("Société B", "start-up"), ("Société C", "")):
+        essai.ajouter(nom, type=genre)
+    essai.ajouter("Association Exemple", type="association")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Filtrer")
+    fenetre.cliquer("PME")
+    fenetre.voir("1 entreprise sur 4.")
+    with closing(sqlite3.connect(essai.fichier, autocommit=True)) as base:
+        base.execute("ALTER TABLE entreprise RENAME TO ailleurs")
+        fenetre.cliquer("Start-up")
+        fenetre.voir("problème imprévu")
+        base.execute("ALTER TABLE ailleurs RENAME TO entreprise")
+    fenetre.voir("1 entreprise sur 4.")
+    fenetre.cliquer("Association")
+    fenetre.voir("2 entreprises sur 4.")
+    retires = "[...document.querySelectorAll('.actifs button')].map((b) => b.innerText.trim())"
+    assert fenetre.lire(retires, list) == ["PME", "Association"]
+
+
+@pytest.mark.exemple("entreprises-20")
+def test_les_archivees_restent_ouvertes(ouvrir: Ouvrir, essai: Essai) -> None:
+    """Une recherche les cache un moment, et les rend comme elles étaient."""
+    essai.ajouter("Société Exemple")
+    essai.demander("archiver", numero=essai.ajouter("Groupe Ormeraie"))
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("1 archivée")
+    fenetre.voir("Groupe Ormeraie")
+    fenetre.remplir("Chercher une entreprise", "exemple")
+    fenetre.attendre(lambda: "archivée" not in fenetre.texte(), "les archivées cachées")
+    fenetre.remplir("Chercher une entreprise", "")
+    fenetre.voir("1 archivée Groupe Ormeraie")

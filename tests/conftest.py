@@ -287,11 +287,13 @@ class Fenetre:
     def aller_a(self, nom: str, touches: int = 12) -> None:
         """Avance avec Tab jusqu'à l'élément qui porte ce nom, comme au clavier."""
         actif = "(e => e.getAttribute('aria-label') || e.innerText || '')(document.activeElement)"
+        chemin: list[str] = []
         for _ in range(touches):
-            if self.lire(actif, str).strip() == nom:
+            chemin.append(self.lire(actif, str).strip())
+            if chemin[-1] == nom:
                 return
             self.touche("Tab")
-        pytest.fail(f"« {nom} » ne s'atteint pas au clavier")
+        pytest.fail(f"« {nom} » ne s'atteint pas au clavier. Chemin suivi : {chemin}")
 
     def cliquer(self, nom: str, dans: str = "body") -> None:
         """Un vrai clic de souris au milieu de l'élément qui porte ce nom."""

@@ -32,7 +32,7 @@ def test_un_nom_a_200_caracteres_au_plus() -> None:
 
 @pytest.mark.exigence("ENT-01")
 @pytest.mark.exemple("entreprises-12")
-@pytest.mark.parametrize("siren", ["123", "0000000000", "00000000a", "٠٠٠٠٠٠٠٠٠"])
+@pytest.mark.parametrize("siren", ["123", "00000000", "0000000000", "00000000a", "٠٠٠٠٠٠٠٠٠"])
 def test_un_siren_a_neuf_chiffres(siren: str) -> None:
     refus = Refus("Un SIREN a 9 chiffres.", "siren")
     assert fiche.refus_de_la_fiche(Fiche("Société Exemple", siren=siren)) == refus
@@ -60,6 +60,7 @@ def test_une_adresse_mail_tient_lieu_de_nom() -> None:
             Refus("Il manque un nom ou une adresse mail.", "nom"),
         ),
         (Contact(mail="alix"), Refus("L’adresse mail n’est pas valable.", "mail")),
+        (Contact(mail="alix@example"), Refus("L’adresse mail n’est pas valable.", "mail")),
         (
             Contact("Alix Exemple", mail="a lix@example.com"),
             Refus("L’adresse mail n’est pas valable.", "mail"),
@@ -104,6 +105,7 @@ def test_ce_qui_manque_encore() -> None:
         ("http://laureane.example", "http://laureane.example"),
         ("HTTPS://laureane.example:8080/", "https://laureane.example:8080/"),
         ("file:///C:/", None),
+        ("file://serveur.example", None),
         ("javascript:alert(1)", None),
         (r"\\serveur.example\partage", None),
         ("C:/Windows/notepad.exe", None),

@@ -1,5 +1,6 @@
 """Chercher, filtrer, compter : ce que la page de la liste affiche."""
 
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -76,6 +77,7 @@ def test_une_forme_juridique_au_milieu_n_empeche_pas_de_trouver() -> None:
         (Criteres(types=("PME", "start-up")), ["Cristal Énergie", "Énergies Lauréane"]),
         (Criteres(types=("PME",), domaines=(5,)), ["Énergies Lauréane"]),
         (Criteres(types=("start-up",), domaines=(4,)), []),
+        (Criteres(domaines=(4, 5)), ["Cristal Énergie", "Énergies Lauréane"]),
         (Criteres(tailles=("10 à 249",)), ["Énergies Lauréane"]),
         (Criteres(sources=("LinkedIn",)), ["Énergies Lauréane"]),
         (Criteres(a_completer=True), ["Coopérative Ardelis"]),
@@ -133,6 +135,20 @@ def test_ce_que_dit_une_recherche(recherche: str, titre: str, suite: str, voir: 
     vue = page(LAUREANE, CRISTAL, ARDELIS, ORMERAIE, criteres=Criteres(recherche))
     assert (vue["titre"], vue["suite"], vue["voir"]) == (titre, suite, voir)
     assert (vue["a_completer"], vue["archivees"]) == (None, None)
+
+
+@pytest.mark.exigence("ENT-03")
+@pytest.mark.exemple("entreprises-24")
+def test_des_espaces_ne_cherchent_rien() -> None:
+    vue = page(LAUREANE, CRISTAL, criteres=Criteres("  "))
+    assert (vue["titre"], vue["suite"]) == ("2 entreprises.", "")
+
+
+@pytest.mark.exigence("ENT-10")
+@pytest.mark.exemple("entreprises-34")
+def test_une_archivee_n_attend_plus_rien() -> None:
+    vue = page(LAUREANE, replace(ORMERAIE, a_completer=True, importee_le=JOUR))
+    assert (vue["suite"], vue["a_completer"]) == ("", None)
 
 
 @pytest.mark.exigence("ENT-03")
