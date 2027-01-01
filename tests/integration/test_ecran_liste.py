@@ -59,6 +59,10 @@ def test_ce_qui_arrive_pendant_la_frappe_se_voit(ouvrir: Ouvrir, essai: Essai) -
         "Emulation.setEmulatedMedia",
         features=[{"name": "prefers-reduced-motion", "value": "no-preference"}],
     )
+    # La vraie souris du PC, si elle se trouve sous la fenêtre, réveillerait les dessins.
+    fenetre.ordre(
+        "js", "window.addEventListener('pointermove', (e) => e.stopPropagation(), true); 0"
+    )
 
     def apparait(quoi: str) -> None:
         eclat = f"getComputedStyle(document.querySelector('{quoi}')).opacity"
