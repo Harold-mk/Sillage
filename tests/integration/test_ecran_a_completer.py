@@ -10,6 +10,7 @@ from ecran import controler_l_ecran
 
 Ouvrir = Callable[..., Fenetre]
 ACTIF = "document.activeElement.id"
+CONTACT = "section[aria-label='Un contact']"
 
 
 def importees(essai: Essai, *noms: str) -> None:
@@ -65,6 +66,32 @@ def test_masquer_puis_annuler_rend_la_saisie(ouvrir: Ouvrir, essai: Essai) -> No
     fenetre.fermer()
     assert essai.fiche("Société Exemple")["infos"] == []
     assert essai.lister()["a_completer"]["nombre"] == "1 fiche", "le rappel est revenu"
+
+
+@pytest.mark.exigence("ENT-10")
+@pytest.mark.exemple("entreprises-67")
+def test_le_rappel_masque_ne_cache_rien_d_autre(ouvrir: Ouvrir, essai: Essai) -> None:
+    """Le contact écrit reste là, le bloc ne réclame plus rien, et la saisie se reprend."""
+    importees(essai, "Société Exemple")
+    fenetre = ouvrir()
+    fenetre.cliquer("Compléter", dans=".tableau")
+    fenetre.remplir("Nom", "Sacha Témoin", dans=CONTACT)
+    fenetre.noter_les_demandes()
+    fenetre.cliquer_deux_fois("Masquer le rappel")
+    fenetre.voir("Rappel masqué.")
+    assert fenetre.demandes("masquer_rappel") == 1
+    assert fenetre.valeur("Nom", dans=CONTACT) == "Sacha Témoin"
+    assert "Il manque" not in fenetre.texte()
+    fenetre.cliquer("Annuler")
+    fenetre.voir("Il manque la taille, le type et le domaine")
+    assert "Rappel masqué." not in fenetre.texte()
+    fenetre.cliquer("Masquer le rappel")
+    fenetre.voir("Rappel masqué.")
+    fenetre.touche("Escape")
+    fenetre.voir("Saisie abandonnée.")
+    fenetre.cliquer("Reprendre")
+    fenetre.voir("Modifier la fiche.")
+    assert fenetre.valeur("Nom", dans=CONTACT) == "Sacha Témoin"
 
 
 @pytest.mark.exigence("QUA-02")

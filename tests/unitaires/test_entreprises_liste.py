@@ -191,6 +191,18 @@ def test_apres_un_ajout_la_page_montre_la_nouvelle() -> None:
     assert vue["noms"] == ["Atelier 11", "Atelier 12"]
 
 
+@pytest.mark.exigence("ENT-03")
+@pytest.mark.exemple("entreprises-23")
+def test_la_bonne_page_apres_un_ajout() -> None:
+    """La dixième est encore sur la première page, et les archivées ne comptent pas."""
+    fiches = [Entreprise(numero, f"Atelier {numero:02}") for numero in range(1, 12)]
+    archivees = [Entreprise(50 + n, f"Atelier 00 {n}", archivee_le=JOUR) for n in range(3)]
+    vues = [
+        page_liste(page_de(Rangement(*archivees, *fiches), numero), JOUR) for numero in (1, 10, 11)
+    ]
+    assert [vue["pages"]["courante"] for vue in vues] == [1, 1, 2]
+
+
 @pytest.mark.exemple("entreprises-31")
 @pytest.mark.exemple("entreprises-32")
 @pytest.mark.exemple("entreprises-33")

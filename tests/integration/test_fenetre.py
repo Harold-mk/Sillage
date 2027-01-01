@@ -82,6 +82,33 @@ def test_un_programme_que_webview2_relance_ne_ferme_rien(ouvrir: Ouvrir) -> None
     fenetre.fermer()
 
 
+@pytest.mark.exigence("QUA-01")
+@pytest.mark.exemple("entreprises-I9")
+@pytest.mark.parametrize("qui", ["le navigateur", "Sillage"])
+def test_le_clavier_qui_repart_du_debut(ouvrir: Ouvrir, qui: str) -> None:
+    """Quand Windows active la fenêtre, le navigateur peut remettre le clavier plus haut.
+
+    L'essai recompte alors ses touches. Un saut voulu par la page reste une faute de Sillage.
+    """
+    geste = {
+        "le navigateur": "document.getElementById('recherche').closest('label').click()",
+        "Sillage": "document.getElementById('recherche').focus()",
+    }[qui]
+    fenetre = ouvrir()
+    fenetre.voir("Ta liste est vide.")
+    fenetre.ordre(
+        "js",
+        "document.getElementById('importer').addEventListener('keyup',"
+        f" () => {geste}, {{ once: true }}); 0",
+    )
+    touches = 6
+    if qui == "le navigateur":
+        fenetre.aller_a("Ajouter une entreprise", touches)
+    else:
+        with pytest.raises(pytest.fail.Exception, match="ne s'atteint pas au clavier"):
+            fenetre.aller_a("Ajouter une entreprise", touches)
+
+
 @pytest.mark.exigence("SEC-02")
 def test_la_fenetre_ne_permet_que_le_necessaire(ouvrir: Ouvrir) -> None:
     fenetre = ouvrir()

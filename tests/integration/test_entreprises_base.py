@@ -166,6 +166,31 @@ def test_modifier_et_supprimer_un_contact(
     assert connexion.execute("SELECT count(*) FROM contact").fetchone() == (0,)
 
 
+@pytest.mark.exigence("SEC-03")
+def test_le_journal_note_chaque_geste_et_aucun_nom(
+    fiches: FichesSqlite, liste: ListeSqlite, tmp_path: Path
+) -> None:
+    numero = ajouter(fiches, EXEMPLE, SACHA)
+    [sacha] = fiches.lire(numero).contacts
+    gestes.modifier(fiches, numero, replace(EXEMPLE, type="PME"), PERSONNE, autre=False)
+    fiches.ajouter_contact(numero, Contact("Noa Modèle"))
+    noa = fiches.lire(numero).contacts[-1]
+    fiches.modifier_contact(sacha.numero, replace(SACHA, fonction="Accueil"))
+    fiches.supprimer_contact(sacha.numero)
+    liste.changer_les_domaines(Changements({}, [], "Mer"))
+    fiches.supprimer(numero)
+    lignes = (tmp_path / "journal.txt").read_text(encoding="utf-8").splitlines()
+    assert [ligne.split("  ", 1)[1] for ligne in lignes] == [
+        f"entreprise créée, n° {numero}",
+        f"entreprise modifiée, n° {numero}",
+        f"contact enregistré, n° {noa.numero}",
+        f"contact enregistré, n° {sacha.numero}",
+        f"contact supprimé, n° {sacha.numero}",
+        "domaines modifiés",
+        f"entreprise supprimée, n° {numero}",
+    ]
+
+
 @pytest.mark.exemple("entreprises-65")
 def test_un_refus_du_pc_annule_tout(fiches: FichesSqlite, connexion: sqlite3.Connection) -> None:
     pages = connexion.execute("PRAGMA page_count").fetchone()[0]

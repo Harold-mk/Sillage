@@ -40,6 +40,7 @@ def test_enumerer(elements: list[str], texte: str) -> None:
         ("Énergie Verte", "énergie Verte"),
         ("E-commerce", "e-commerce"),
         ("PME", "PME"),
+        ("IA", "IA"),
         ("BTP", "BTP"),
         ("ESN ou conseil", "ESN ou conseil"),
         ("SaaS", "SaaS"),

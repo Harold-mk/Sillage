@@ -117,6 +117,101 @@ def test_un_double_clic_n_ajoute_qu_un_contact(ouvrir: Ouvrir, essai: Essai) -> 
 
 
 @pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-16")
+def test_un_clic_juste_apres_la_reponse_n_ajoute_rien(ouvrir: Ouvrir, essai: Essai) -> None:
+    """Le contact est enregistré, mais le formulaire n'a pas encore quitté l'écran."""
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.cliquer("Ajouter un contact")
+    fenetre.remplir("Nom", "Noa Modèle")
+    fenetre.ordre(
+        "js",
+        """(() => {
+          const api = window.pywebview.api, demander = api.demander;
+          api.demander = (message) => {
+            const reponse = demander(message);
+            if (message.action === "ajouter_contact" && window.encore === undefined)
+              reponse.then(async () => {
+                for (let tour = 0; tour < 30; tour++) await undefined;
+                const envoyer = document.querySelector(".bloc form button[type=submit]");
+                window.encore = envoyer !== null;
+                envoyer?.click();
+              });
+            return reponse;
+          };
+        })()""",
+    )
+    fenetre.cliquer("Enregistrer")
+    fenetre.voir("À qui écrire Noa Modèle")
+    assert fenetre.lire("window.encore", bool), "le formulaire était encore là"
+    fenetre.fermer()
+    assert [contact["nom"] for contact in essai.fiche("Société Exemple")["contacts"]] == [
+        "Noa Modèle"
+    ]
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-20")
+def test_un_double_clic_n_archive_qu_une_fois(ouvrir: Ouvrir, essai: Essai) -> None:
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.voir("Contact à trouver")
+    fenetre.noter_les_demandes()
+    fenetre.choisir("Archiver ou supprimer")
+    fenetre.cliquer_deux_fois("Archiver", dans="[role=menu]")
+    fenetre.voir("Archivée")
+    assert fenetre.demandes("archiver") == 1
+
+
+@pytest.mark.exigence("QUA-01")
+@pytest.mark.exemple("entreprises-I9")
+@pytest.mark.parametrize(
+    ("bouton", "titre"),
+    [
+        ("Ajouter un contact", "Nouveau contact"),
+        ("Modifier", "Modifier ce contact"),
+        ("Supprimer", "Supprimer ce contact ?"),
+    ],
+)
+def test_echap_ferme_un_contact_ou_que_soit_le_clavier(
+    ouvrir: Ouvrir, essai: Essai, bouton: str, titre: str
+) -> None:
+    essai.ajouter("Société Exemple", contact_nom="Sacha Témoin")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.cliquer(bouton)
+    fenetre.voir(titre)
+    fenetre.ordre("js", "document.activeElement.blur()")  # comme un clic dans le vide
+    fenetre.touche("Escape")
+    fenetre.attendre(lambda: titre not in fenetre.texte(), f"« {titre} » fermé")
+    fenetre.voir("À qui écrire Sacha Témoin")
+
+
+@pytest.mark.exigence("QUA-01")
+@pytest.mark.exemple("entreprises-22")
+def test_echap_ferme_d_abord_la_question(ouvrir: Ouvrir, essai: Essai) -> None:
+    """Ce qui s'est ouvert en dernier se ferme d'abord : la saisie du contact attend."""
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Société Exemple")
+    fenetre.cliquer("Ajouter un contact")
+    fenetre.remplir("Nom", "Sacha Témoin")
+    fenetre.choisir("Archiver ou supprimer", "Supprimer")
+    fenetre.voir("Supprimer définitivement la fiche ?")
+    fenetre.touche("Escape")
+    fenetre.attendre(lambda: "définitivement" not in fenetre.texte(), "la question fermée")
+    assert fenetre.valeur("Nom") == "Sacha Témoin"
+    fenetre.touche("Escape")
+    fenetre.voir("Contact à trouver")
+
+
+@pytest.mark.exigence("ENT-01")
 @pytest.mark.exemple("entreprises-22")
 def test_un_double_clic_supprime_sans_faux_message(ouvrir: Ouvrir, essai: Essai) -> None:
     essai.ajouter("Société Exemple", contact_nom="Sacha Témoin")

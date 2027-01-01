@@ -253,6 +253,13 @@ def test_deux_lignes_reunies() -> None:
 
 @pytest.mark.exigence("ENT-06")
 @pytest.mark.exemple("entreprises-45")
+def test_avec_deux_lignes_on_sait_laquelle_parle() -> None:
+    lignes = [ligne(6, "Groupe Kervadec", type="PME"), ligne(9, "Groupe Kervadec", type="ESN")]
+    assert seule(lignes).remarques[0] == "Garde « PME », la ligne 9 dit « ESN »."
+
+
+@pytest.mark.exigence("ENT-06")
+@pytest.mark.exemple("entreprises-45")
 def test_deux_lignes_reunies_ne_repetent_pas_leur_remarque() -> None:
     faute = "Taille « grande » non reconnue : à compléter plus tard."
     lignes = [replace(ligne(numero, "Groupe Kervadec"), remarques=(faute,)) for numero in (6, 9)]

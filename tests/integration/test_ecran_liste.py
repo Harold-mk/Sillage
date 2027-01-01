@@ -46,6 +46,45 @@ def test_la_recherche_suit_la_frappe(ouvrir: Ouvrir, essai: Essai) -> None:
     assert fenetre.lire(ACTIF, str) == "Chercher une entreprise"
 
 
+def etats(fenetre: Fenetre, sans_fin: bool) -> set[str]:
+    """« running » ou « paused », pour ce qui bouge sans fin ou pour ce qui arrive."""
+    egal = "===" if sans_fin else "!=="
+    return set(
+        fenetre.lire(
+            "document.getAnimations().filter((a) => a.effect.target.closest('.entete')"
+            f" && a.effect.getTiming().iterations {egal} Infinity).map((a) => a.playState)",
+            list,
+        )
+    )
+
+
+def animer(fenetre: Fenetre) -> None:
+    """Tout bouge, et la vraie souris du PC ne réveille rien si elle passe sous la fenêtre."""
+    fenetre.outil(
+        "Emulation.setEmulatedMedia",
+        features=[{"name": "prefers-reduced-motion", "value": "no-preference"}],
+    )
+    fenetre.ordre(
+        "js", "window.addEventListener('pointermove', (e) => e.stopPropagation(), true); 0"
+    )
+
+
+@pytest.mark.exigence("QUA-02")
+@pytest.mark.exemple("entreprises-24")
+@pytest.mark.parametrize("page", ["", "Ajouter une entreprise", "Importer un fichier"])
+def test_chaque_dessin_dort_pendant_la_frappe(ouvrir: Ouvrir, page: str) -> None:
+    fenetre = ouvrir()
+    animer(fenetre)
+    fenetre.voir("Ta liste est vide.")
+    if page:
+        fenetre.cliquer(page)
+        fenetre.attendre(lambda: "Ta liste est vide." not in fenetre.texte(), page)
+    fenetre.attendre(lambda: etats(fenetre, sans_fin=True) == {"running"}, "les dessins éveillés")
+    fenetre.remplir("Chercher une entreprise", "exempl")
+    fenetre.lettre("e")
+    fenetre.attendre(lambda: etats(fenetre, sans_fin=True) == {"paused"}, "les dessins endormis")
+
+
 @pytest.mark.exigence("ENT-03")
 @pytest.mark.exigence("QUA-02")
 @pytest.mark.exemple("entreprises-24")
@@ -55,35 +94,17 @@ def test_ce_qui_arrive_pendant_la_frappe_se_voit(ouvrir: Ouvrir, essai: Essai) -
         essai.ajouter(nom)
     essai.fermer()
     fenetre = ouvrir()
-    fenetre.outil(
-        "Emulation.setEmulatedMedia",
-        features=[{"name": "prefers-reduced-motion", "value": "no-preference"}],
-    )
-    # La vraie souris du PC, si elle se trouve sous la fenêtre, réveillerait les dessins.
-    fenetre.ordre(
-        "js", "window.addEventListener('pointermove', (e) => e.stopPropagation(), true); 0"
-    )
+    animer(fenetre)
 
     def apparait(quoi: str) -> None:
         eclat = f"getComputedStyle(document.querySelector('{quoi}')).opacity"
         fenetre.attendre(lambda: fenetre.lire(eclat, str) == "1", f"{quoi}, bien visible")
 
-    def etats(sans_fin: bool) -> set[str]:
-        """« running » ou « paused », pour ce qui bouge sans fin ou pour ce qui arrive."""
-        egal = "===" if sans_fin else "!=="
-        return set(
-            fenetre.lire(
-                "document.getAnimations().filter((a) => a.effect.target.closest('.entete')"
-                f" && a.effect.getTiming().iterations {egal} Infinity).map((a) => a.playState)",
-                list,
-            )
-        )
-
     fenetre.remplir("Chercher une entreprise", "exempl")
     fenetre.lettre("e")
     fenetre.voir("1 entreprise sur 2.")
     apparait(".titre > span")
-    assert etats(sans_fin=True) == {"paused"}, "les dessins dorment pendant la frappe"
+    assert etats(fenetre, sans_fin=True) == {"paused"}, "les dessins dorment pendant la frappe"
 
     fenetre.cliquer("Ajouter une entreprise")
     fenetre.voir("Qui est-ce ?")
@@ -91,8 +112,8 @@ def test_ce_qui_arrive_pendant_la_frappe_se_voit(ouvrir: Ouvrir, essai: Essai) -
     fenetre.touche("Enter")
     fenetre.voir("rejoint ta liste.")
     apparait(".dessin")
-    assert "running" not in etats(sans_fin=True)
-    assert "paused" not in etats(sans_fin=False)
+    assert "running" not in etats(fenetre, sans_fin=True)
+    assert "paused" not in etats(fenetre, sans_fin=False)
 
 
 @pytest.mark.exigence("QUA-01")
@@ -254,6 +275,22 @@ def test_modifier_la_liste_des_domaines(ouvrir: Ouvrir, essai: Essai) -> None:
     assert "Médias" not in fenetre.texte()
     fenetre.fermer()
     assert "Cybersécurité" in essai.domaines()
+
+
+@pytest.mark.exigence("ENT-01")
+@pytest.mark.exemple("entreprises-33")
+def test_un_double_clic_ne_change_les_domaines_qu_une_fois(ouvrir: Ouvrir, essai: Essai) -> None:
+    essai.ajouter("Société Exemple")
+    essai.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Filtrer")
+    fenetre.cliquer("Modifier la liste")
+    fenetre.remplir("Nouveau domaine", "cybersécurité")
+    fenetre.noter_les_demandes()
+    fenetre.cliquer_deux_fois("Terminé")
+    fenetre.voir("Modifier la liste")
+    fenetre.voir("Cybersécurité")
+    assert fenetre.demandes("modifier_domaines") == 1
 
 
 @pytest.mark.exigence("ENT-03")

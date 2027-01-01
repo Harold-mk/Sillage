@@ -357,6 +357,21 @@ def test_renoncer_arrete_la_lecture() -> None:
     assert lecture.abandons == 1
 
 
+@pytest.mark.exigence("SEC-04")
+@pytest.mark.exemple("entreprises-55")
+def test_un_autre_fichier_arrete_la_lecture_d_avant() -> None:
+    lectures = [Lecture(), Lecture()]
+    suite = iter(lectures)
+    windows = FauxWindows()
+    windows.a_ouvrir = Path("a.csv")
+    interdit: Any = None
+    fichiers = Fichiers(lambda _: next(suite), interdit)
+    pont = PontDeLImport(Rangement(), fichiers, windows, lambda: JOUR)
+    pont.choisir_fichier()
+    assert pont.choisir_fichier()["page"]["etape"] == "lecture"
+    assert [lecture.abandons for lecture in lectures] == [1, 0]
+
+
 class FenetreDeWindows:
     """Une fenêtre où l'utilisateur choisit toujours la même chose."""
 

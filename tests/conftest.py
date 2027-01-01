@@ -304,6 +304,24 @@ class Fenetre:
         self.attendre(lambda: self.ordre("js", place(nom, dans)), f"« {nom} »")
         self.ordre("js", f"(e => {{ e.click(); e.click(); }})({bouton(nom, dans)}); 0")
 
+    def noter_les_demandes(self) -> None:
+        """Garde dans « window.demandes » le nom de chaque demande que la page envoie."""
+        self.ordre(
+            "js",
+            """(() => {
+              const api = window.pywebview.api, demander = api.demander;
+              window.demandes = [];
+              api.demander = (message) => {
+                window.demandes.push(message.action);
+                return demander(message);
+              };
+            })()""",
+        )
+
+    def demandes(self, action: str) -> int:
+        """Combien de fois la page a demandé cette action, depuis « noter_les_demandes »."""
+        return self.lire("window.demandes", list).count(action)
+
     def choisir(self, champ: str, *valeurs: str) -> None:
         """Ouvre le menu de ce champ, puis clique sur chaque valeur."""
         debut = json.dumps(champ)
