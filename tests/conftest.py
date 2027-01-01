@@ -469,10 +469,8 @@ def saisie(champ: str, dans: str) -> str:
     )
 
 
-@pytest.fixture(scope="session")
-def ecran_fabrique() -> Path:
-    """L'écran affiché est toujours celui du code présent, jamais une ancienne fabrication."""
-    ecrans = RACINE / "ecrans"
+def fabriquer(ecrans: Path) -> Path:
+    """La page des écrans, fabriquée de nouveau si le code a changé depuis."""
     page = ecrans / "dist" / "index.html"
     sources = [*ecrans.glob("*.*"), *(ecrans / "src").rglob("*.*")]
     dernier = max(source.stat().st_mtime for source in sources)
@@ -480,6 +478,12 @@ def ecran_fabrique() -> Path:
         npm = "npm.cmd" if sys.platform == "win32" else "npm"
         subprocess.run([npm, "run", "build"], cwd=ecrans, check=True, capture_output=True)  # noqa: S603
     return page
+
+
+@pytest.fixture(scope="session")
+def ecran_fabrique() -> Path:
+    """L'écran affiché est toujours celui du code présent, jamais une ancienne fabrication."""
+    return fabriquer(RACINE / "ecrans")
 
 
 @pytest.fixture
