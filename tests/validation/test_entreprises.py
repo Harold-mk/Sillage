@@ -597,6 +597,31 @@ def test_masquer_le_rappel(ardelis: Essai, ouvrir: Ouvrir, tmp_path: Path) -> No
 
 
 @pytest.mark.exigence("ENT-10")
+@pytest.mark.exemple("entreprises-67")
+def test_masquer_le_rappel_garde_la_saisie(ardelis: Essai, ouvrir: Ouvrir) -> None:
+    ardelis.fermer()
+    fenetre = ouvrir()
+    fenetre.cliquer("Compléter")
+    fenetre.remplir("Activité", "Leur activité.")
+    fenetre.remplir("Nom", "Sacha Témoin", dans="section[aria-label='Un contact']")
+    fenetre.cliquer("Masquer le rappel")
+    fenetre.voir("Rappel masqué.")
+    fenetre.voir("Coopérative Ardelis. Modifier la fiche.")
+    fenetre.remplir("Actualité", "Leur actualité.")
+    fenetre.cliquer("Annuler")
+    fenetre.voir("Coopérative Ardelis. À compléter.")
+    fenetre.cliquer("Masquer le rappel")
+    fenetre.voir("Rappel masqué.")
+    fenetre.cliquer("Enregistrer")
+    fenetre.voir("Modifications enregistrées.")
+    fenetre.fermer()
+    fiche = ardelis.fiche(ARDELIS)
+    assert fiche["sait"] == ["Leur activité.", "Leur actualité."]
+    assert [contact["nom"] for contact in fiche["contacts"]] == ["Sacha Témoin"]
+    assert ardelis.lister()["a_completer"] is None
+
+
+@pytest.mark.exigence("ENT-10")
 @pytest.mark.exemple("entreprises-38")
 def test_les_trois_dernieres_a_completer(essai: Essai, tmp_path: Path) -> None:
     essai.jour = date(2027, 1, 8)
@@ -967,6 +992,28 @@ def test_abandonner_un_apercu(ouvrir: Ouvrir, essai: Essai, janvier: Path) -> No
         fenetre.voir("Choisis ton fichier.")
     fenetre.fermer()
     assert essai.noms() == []
+
+
+@pytest.mark.exigence("ENT-05")
+@pytest.mark.exemple("entreprises-68")
+def test_une_premiere_ligne_ecrite_pour_excel(essai: Essai, tmp_path: Path) -> None:
+    texte = f"sep=;\nNom;Type\n{EXEMPLE};PME\n;PME"
+    page = essai.apercu(ecrire(tmp_path / "a.csv", texte))
+    assert page["suite"] == "1 ligne sur 2."
+    assert lignes(page, "nouvelles")[0][3] == "Ligne 2"
+    assert lignes(page, "ecartees")[0][3] == "Ligne 3"
+
+
+@pytest.mark.exigence("ENT-06")
+@pytest.mark.exemple("entreprises-69")
+def test_un_nom_qui_melange_les_majuscules(essai: Essai, tmp_path: Path) -> None:
+    texte = f"Nom;Type;Domaine\n{EXEMPLE};PME;SaaS, énergie"
+    [vue] = lignes(essai.apercu(ecrire(tmp_path / "a.csv", texte)), "nouvelles")
+    assert vue[1] == "PME, SaaS, énergie"
+    assert "Nouveau domaine ajouté : SaaS." in vue[2]
+    essai.demander("importer")
+    assert essai.fiche(EXEMPLE)["sous"] == "PME, SaaS et énergie"
+    assert essai.lister()["details"][0]["domaine"] == "SaaS et énergie"
 
 
 # ---------- Quand quelque chose ne va pas ----------
