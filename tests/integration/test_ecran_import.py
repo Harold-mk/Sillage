@@ -1,5 +1,7 @@
 """L'import à l'écran : ce que le clavier, la souris et une panne y font."""
 
+import os
+import signal
 from collections.abc import Callable
 from pathlib import Path
 
@@ -86,16 +88,20 @@ def test_echap_revient_d_un_pas(ouvrir: Ouvrir, tmp_path: Path) -> None:
 @pytest.mark.exigence("SEC-04")
 @pytest.mark.exemple("entreprises-I4")
 def test_quitter_la_page_arrete_la_lecture(ouvrir: Ouvrir, tmp_path: Path) -> None:
-    fenetre = ouvrir()
+    """La lecture est figée : elle ne finit ni seule, ni parce que le PC est lent."""
+    fenetre = ouvrir("--lecture-figee")
     fenetre.cliquer("Importer un fichier")
-    fichier = ecrire(tmp_path, "a.csv", "Nom", *map(str, range(1_200_000)))
+    fichier = ecrire(tmp_path, "a.csv", "Nom", "Société Exemple")
     lire(fenetre, fichier)
     fenetre.voir("Lecture en cours.")
     controler_l_ecran(fenetre, "lecture")
     assert lecteurs(fichier)
     fenetre.cliquer("Entreprises", dans="main")
     fenetre.voir("Ta liste est vide.")
-    assert not lecteurs(fichier)
+    restes = lecteurs(fichier)
+    for numero in restes.split():  # un programme figé resterait là pour toujours
+        os.kill(int(numero), signal.SIGTERM)
+    assert not restes
     fenetre.cliquer("Importer un fichier")
     fenetre.voir("Choisis ton fichier.")
 

@@ -7,6 +7,7 @@ python tests/hote.py <dossier> [--sombre]     la vraie fenêtre, pilotée par le
                                  [--webview2 "..."]    des options de plus pour WebView2
                                  [--jour 2027-01-12]   la date que Sillage croit être
                                  [--secondes 2]        le temps laissé à une lecture
+                                 [--lecture-figee]     une lecture ne finit jamais seule
 python tests/hote.py <dossier> --en-boucle    sans fenêtre : enregistre jusqu'à être tué
 python tests/hote.py <dossier> --importer <fichier>   sans fenêtre : importe ce fichier
 python tests/hote.py <dossier> --arret-au-geste 12    s'arrête net au 12e ordre donné à la base
@@ -17,6 +18,7 @@ import importlib
 import json
 import os
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
@@ -41,6 +43,7 @@ SITES: list[str] = []
 COPIES: list[str] = []
 CHOIX: dict[str, str] = {}  # le fichier que le test choisit dans les fenêtres de Windows
 FERMER = 0x10  # WM_CLOSE, ce que la croix envoie à la fenêtre
+FIGE = 0x4  # CREATE_SUSPENDED, un programme lancé qui n'avance pas
 
 
 class WindowsDuTest(Windows):
@@ -305,6 +308,9 @@ if __name__ == "__main__":
             donner_la_date(valeur("--jour"))
         if "--secondes" in sys.argv:
             vars(lecture)["SECONDES"] = float(valeur("--secondes"))
+        if "--lecture-figee" in sys.argv:
+            vars(lecture)["SECONDES"] = 300.0
+            vars(subprocess)["CREATE_NO_WINDOW"] |= FIGE
         if "--webview2" in sys.argv:
             donner_a_webview2(valeur("--webview2"))
         suite = fermer_apres if "--fermee-apres" in sys.argv else piloter

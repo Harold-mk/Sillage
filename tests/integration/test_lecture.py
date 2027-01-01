@@ -129,7 +129,10 @@ def test_dix_mo_tout_juste_passent(tmp_path: Path) -> None:
 
 @pytest.mark.exigence("SEC-04")
 @pytest.mark.exemple("entreprises-55")
-def test_arreter_une_lecture_arrete_son_programme(tmp_path: Path, journal: Journal) -> None:
+def test_arreter_une_lecture_arrete_son_programme(
+    tmp_path: Path, journal: Journal, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(lecture, "SECONDES", 300.0)  # chercher un programme peut être long
     fichier = sans_fin(tmp_path)
     en_cours = LectureEnCours(fichier, journal)
     assert lecteurs(fichier)
