@@ -25,6 +25,8 @@ OCTETS_AU_PLUS = 10 * 1024 * 1024
 CLASSEURS = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0")  # un classeur se reconnaît à ses premiers octets
 CODAGES = ("utf-8-sig", "cp1252")  # les deux façons qu'Excel a d'enregistrer un CSV
 PAS_DU_TEXTE = re.compile("[\x00-\x08\x0e-\x1f]")
+# Une première ligne « sep=; » ne parle qu'à Excel, qui ne la montre pas et ne la compte pas.
+POUR_EXCEL = re.compile(r"\Asep=.(?:\r\n?|\n|\Z)", re.I)
 
 
 class LectureError(Exception):
@@ -95,7 +97,7 @@ def lire(fichier: Path) -> Tableau | Rejet:
         return Rejet.ILLISIBLE
     csv.field_size_limit(OCTETS_AU_PLUS)
     try:
-        return _ranger(texte)
+        return _ranger(POUR_EXCEL.sub("", texte))
     except csv.Error:  # un guillemet jamais fermé, par exemple
         return Rejet.ILLISIBLE
 

@@ -174,7 +174,7 @@ type Messages = {
     envoi: Pick<Saisie, "taille" | "type" | "domaines">;
     reponse: { phrase: string; texte: string };
   };
-  masquer_rappel: { envoi: Numero; reponse: EnregistrementSimple<PageFiche> };
+  masquer_rappel: { envoi: Numero; reponse: EnregistrementSimple<PageSaisie> };
   remettre_rappel: { envoi: Numero; reponse: EnregistrementSimple<PageSaisie> };
   nommer_domaine: {
     envoi: { nom: string; connus: string[] };

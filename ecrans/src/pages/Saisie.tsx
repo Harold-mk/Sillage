@@ -206,7 +206,13 @@ export function Saisie({ page, changer, abandonner, terminer, ouvrirConnue, ...r
               </button>
             </Bloc>
           ) : (
-            <Bloc key="saisie" haut={page.haut} {...aFaire} alerte={refus?.message}>
+            <Bloc
+              key="saisie"
+              haut={page.haut}
+              phrase={page.rappel ? aFaire.phrase : page.phrase}
+              texte={page.rappel ? aFaire.texte : page.texte}
+              alerte={refus?.message}
+            >
               <button type="submit" className="bouton bouton-blanc">
                 Enregistrer
               </button>

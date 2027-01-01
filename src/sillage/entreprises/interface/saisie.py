@@ -77,7 +77,10 @@ class PontDeLaSaisie:
         rendu = gestes.changer(self.fiches, numero, lambda lue: replace(lue, a_completer=False))
         if isinstance(rendu, Refusee):
             return refus(rendu)
-        return enregistree(page_fiche.page(self.fiches.lire(numero)), "Rappel masqué.")
+        # Le formulaire reste ouvert, avec le contact peut-être commencé. « Annuler » n'y est pas :
+        # celui de la note, juste à côté, remet le rappel.
+        page = self._page(self.fiches.lire(numero)) | {"contact": True, "second": None}
+        return enregistree(page, "Rappel masqué.")
 
     def remettre_rappel(self, numero: int) -> Reponse:
         rendu = gestes.changer(self.fiches, numero, lambda lue: replace(lue, a_completer=True))

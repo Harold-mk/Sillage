@@ -218,18 +218,21 @@ export function App() {
       setMessage(annule ? undefined : note);
       await relister({ page: criteres.current.page });
     });
-  const masquerLeRappel = (numero: number) =>
+  /** Le formulaire reste ouvert, avec tout ce qui y est écrit : seul le rappel change. */
+  const changerLeRappel = (action: "masquer_rappel" | "remettre_rappel", numero: number) =>
     changerUneFois(async () => {
-      const reponse = await demander("masquer_rappel", { numero });
+      const reponse = await demander(action, { numero });
       if (reponse.etat === "refusee") return dire(reponse.message);
-      const remettre = async () => {
-        const remise = await demander("remettre_rappel", { numero });
-        if (remise.etat === "refusee") return dire(remise.message);
-        montrer({ ...vue, arrivee: { ...vue.arrivee } }); // avec ce qui était écrit
-      };
-      const geste = { texte: "Annuler", faire: () => changerUneFois(remettre) };
-      const note: Message = { texte: reponse.note, role: "status", geste };
-      montrer({ page: reponse.page, arrivee: { cible: "modifier" } }, note);
+      const faire = () => changerLeRappel("remettre_rappel", numero);
+      const { note } = reponse;
+      setMessage(
+        note ? { texte: note, role: "status", geste: { texte: "Annuler", faire } } : undefined,
+      );
+      setVue((avant) => {
+        if (avant?.page.genre !== "saisie") return avant;
+        const page = { ...reponse.page, saisie: avant.page.saisie };
+        return { ...avant, page, arrivee: { ...avant.arrivee } }; // le clavier reprend dans le nom
+      });
     });
   const supprimer = (numero: number) =>
     changerUneFois(async () => {
@@ -317,7 +320,9 @@ export function App() {
             page={page}
             changer={changer}
             abandonner={abandonner}
-            masquerLeRappel={() => page.numero !== null && masquerLeRappel(page.numero)}
+            masquerLeRappel={() =>
+              page.numero !== null && changerLeRappel("masquer_rappel", page.numero)
+            }
             terminer={terminer}
             ouvrirConnue={ouvrirConnue}
             essayer={essayer}

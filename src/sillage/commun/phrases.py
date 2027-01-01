@@ -52,8 +52,11 @@ def enumerer(elements: Sequence[str]) -> str:
 
 
 def minuscule(texte: str) -> str:
-    """Pour un mot au milieu d'une phrase. Un sigle, comme « PME » ou « BTP », ne change pas."""
-    return texte if texte[1:2].isupper() else texte[:1].lower() + texte[1:]
+    """Pour un mot au milieu d'une phrase. « PME » ou « SaaS » ne changent pas."""
+    premier = texte.split(" ")[0]
+    if any(lettre.isupper() for lettre in premier[1:]):
+        return texte
+    return texte[:1].lower() + texte[1:]
 
 
 def majuscule(texte: str) -> str:

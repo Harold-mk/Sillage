@@ -35,7 +35,19 @@ def test_enumerer(elements: list[str], texte: str) -> None:
 @pytest.mark.exemple("entreprises-40")
 @pytest.mark.parametrize(
     ("texte", "attendu"),
-    [("Énergie", "énergie"), ("PME", "PME"), ("BTP", "BTP"), ("ESN ou conseil", "ESN ou conseil")],
+    [
+        ("Énergie", "énergie"),
+        ("Énergie Verte", "énergie Verte"),
+        ("E-commerce", "e-commerce"),
+        ("PME", "PME"),
+        ("BTP", "BTP"),
+        ("ESN ou conseil", "ESN ou conseil"),
+        ("SaaS", "SaaS"),
+        ("IoT", "IoT"),
+        ("R&D", "R&D"),
+        ("B2B", "B2B"),
+        ("", ""),
+    ],
 )
 def test_une_minuscule_sauf_pour_un_sigle(texte: str, attendu: str) -> None:
     assert phrases.minuscule(texte) == attendu

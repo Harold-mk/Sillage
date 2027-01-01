@@ -98,6 +98,26 @@ def test_un_fichier_entier_se_refuse(tmp_path: Path, contenu: bytes, rejet: Reje
     assert lire(tmp_path) == Rejet.INACCESSIBLE, "un dossier ne se lit pas"
 
 
+@pytest.mark.exigence("ENT-05")
+@pytest.mark.exemple("entreprises-68")
+@pytest.mark.parametrize(
+    ("contenu", "rendu"),
+    [
+        (b"\xef\xbb\xbfsep=;\r\nNom;Type\r\nA;PME", ["A"]),
+        (b"SEP=,\nNom,Type\nA,PME\nB,", ["A", "B"]),
+        (b"Nom\r\nsep=;\r\n", ["sep="]),
+        (b"sep=;", Rejet.VIDE),
+        (b"sep=;\r\nType\r\nPME", Rejet.SANS_NOM),
+    ],
+)
+def test_la_ligne_du_separateur(tmp_path: Path, contenu: bytes, rendu: list[str] | Rejet) -> None:
+    """Seule la première ligne est écrite pour Excel. Plus bas, c'est un nom comme un autre."""
+    fichier = tmp_path / "a.csv"
+    fichier.write_bytes(contenu)
+    lu = lire(fichier)
+    assert ([ligne.fiche.nom for ligne in lu.lignes] if isinstance(lu, Tableau) else lu) == rendu
+
+
 @pytest.mark.exemple("entreprises-57")
 def test_dix_mo_tout_juste_passent(tmp_path: Path) -> None:
     fichier = tmp_path / "a.csv"
