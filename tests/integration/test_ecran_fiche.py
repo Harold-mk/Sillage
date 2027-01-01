@@ -284,9 +284,12 @@ def test_une_demande_attend_celle_d_avant(ouvrir: Ouvrir, essai: Essai) -> None:
         "js",
         """(() => {
           const api = window.pywebview.api, demander = api.demander;
+          window.gardees = 0;
           api.demander = async (message) => {
             if (message.notes === "Une") await new Promise((fini) => setTimeout(fini, 400));
-            return demander(message);
+            const reponse = await demander(message);
+            window.gardees += message.action === "noter";
+            return reponse;
           };
         })()""",
     )
@@ -294,5 +297,6 @@ def test_une_demande_attend_celle_d_avant(ouvrir: Ouvrir, essai: Essai) -> None:
     fenetre.taper(" note")
     fenetre.cliquer("Entreprises", dans="main")
     fenetre.voir("1 entreprise.")
+    fenetre.attendre(lambda: fenetre.lire("window.gardees", int) == 2, "les deux notes gardées")
     fenetre.fermer()
     assert essai.fiche("Société Exemple")["notes"] == "Une note"
