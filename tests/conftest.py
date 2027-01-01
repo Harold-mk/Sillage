@@ -2,12 +2,13 @@
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -470,13 +471,20 @@ def saisie(champ: str, dans: str) -> str:
 
 
 def fabriquer(ecrans: Path) -> Path:
-    """La page des écrans, fabriquée de nouveau si le code a changé depuis."""
+    """La page des écrans, fabriquée de nouveau si le code a changé depuis.
+
+    Les tests tournent en plusieurs parts : une seule fabrique, les autres attendent sa page.
+    """
     page = ecrans / "dist" / "index.html"
     sources = [*ecrans.glob("*.*"), *(ecrans / "src").rglob("*.*")]
     dernier = max(source.stat().st_mtime for source in sources)
-    if not page.exists() or page.stat().st_mtime <= dernier:
-        npm = "npm.cmd" if sys.platform == "win32" else "npm"
-        subprocess.run([npm, "run", "build"], cwd=ecrans, check=True, capture_output=True)  # noqa: S603
+    # Une base vide sert de verrou : Windows le rend, même si la part qui le tient est tuée.
+    verrou = ecrans / "node_modules" / ".fabrication"
+    with closing(sqlite3.connect(verrou, timeout=120, autocommit=True)) as tour:
+        tour.execute("BEGIN EXCLUSIVE")
+        if not page.exists() or page.stat().st_mtime <= dernier:
+            npm = "npm.cmd" if sys.platform == "win32" else "npm"
+            subprocess.run([npm, "run", "build"], cwd=ecrans, check=True, capture_output=True)  # noqa: S603
     return page
 
 
